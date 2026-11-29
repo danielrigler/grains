@@ -17,6 +17,8 @@ local function coarse(p, P)
   return COARSE
 end
 
+function M.eps(p) return coarse(p, params) end
+
 local function span(k)
   local p = mp[k]
   if mnum[k] then return p.min, p.max - p.min end

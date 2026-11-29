@@ -7,6 +7,15 @@ local function pick(t) return t[random(#t)] end
 local function chance(pct) return pct > 0 and random() * 100 < pct end
 D.rnd, D.rndexp, D.pick, D.chance = rnd, rndexp, pick, chance
 
+local last = {}
+function D.fresh(t)
+  local n, l = #t, last[t]
+  local k = random(l and n > 1 and n - 1 or n)
+  if l and n > 1 and k >= l then k = k + 1 end
+  last[t] = k
+  return t[k]
+end
+
 D.TUNING = {
   {set = {0, 0, -12, 12, -24}, favor = 0.35, spread = 0.12},
   {set = {0, -12, 12, -24, 24}, favor = 1.00, spread = 0.55},
@@ -173,7 +182,7 @@ end
 function D.fx_settings(set, locked)
   for g, specs in pairs(D.FX_SET) do
     if not locked(g) then
-      if type(specs) == "function" then specs(set) else for _, s in ipairs(specs) do set(s[1], value(s)) end end
+      if type(specs) == "function" then specs(function(id, v) set(id, v, g) end) else for _, s in ipairs(specs) do set(s[1], value(s)) end end
     end
   end
 end
@@ -189,19 +198,37 @@ D.LFO = {
     {"plfo_div", pick = {9, 12, 14, 16}}, {"plfo_freq", 0.1, 1, exp = true}}
 }
 
-function D.lfo_roll(P, skip)
+function D.lfo_roll(set, skip)
   for _, l in ipairs(D.LFO) do
     local id = l[1]
     if id ~= skip then
       local on = chance(l[2])
       if on then
-        for _, s in ipairs(l[3]) do P:set(s[1], value(s)) end
-        local s = P:get(id .. "_sync") == 2 and l[4] or l[5]
-        P:set(s[1], value(s))
+        for _, s in ipairs(l[3]) do set(s[1], value(s)) end
+        local s = params:get(id .. "_sync") == 2 and l[4] or l[5]
+        set(s[1], value(s))
       end
-      P:set(id, on and 2 or 1)
+      set(id, on and 2 or 1)
     end
   end
+end
+
+D.OFF = {tilt = 0, eq_low = 0, eq_mid = 0, eq_high = 0, rspeed = 0, m_width = 100, cutoff = 20000, vhpf = 20, haas = 1}
+local GRP = {}
+D.FXOFF, D.GATE, D.LEVEL = {}, {}, {}
+for _, f in ipairs(D.FX) do
+  local g = D.GATE[f[2]] or {}
+  D.FXOFF[f[1]], D.OFF[f[1]], g[#g + 1], D.GATE[f[2]] = f[6], f[6], f[1], g
+end
+for g, specs in pairs(D.FX_SET) do if type(specs) == "table" then for _, s in ipairs(specs) do GRP[s[1]] = g end end end
+for _, l in ipairs(D.LFO) do
+  local id = l[1]
+  D.OFF[id], D.GATE[id], D.LEVEL[id .. "_depth"], GRP[l[4][1]], GRP[l[5][1]] = 1, {id}, id, id, id
+  for _, s in ipairs(l[3]) do if s[1] ~= id .. "_depth" then GRP[s[1]] = id end end
+end
+
+function D.group(id)
+  return GRP[id] or not D.OFF[id] and (id:find("^d_") and "delay" or id:find("^sh_") and "shimmer") or nil
 end
 
 return D

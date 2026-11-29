@@ -147,7 +147,7 @@ function PRG.shift(d, sc)
 end
 
 local function new_voice()
-  local v = {at = 0, tries = 0, nl = 0, act = 0, b0 = 0, b1 = 1, lo = 0, hi = 1, rg = 1, pb = 0, pd = 0, pst = 0, pitchf = 0,
+  local v = {at = 0, tries = 0, nl = 0, act = 0, b0 = 0, b1 = 1, lo = 0, hi = 1, rg = 1, pb = 0, pd = 0, pst = 0, pitchf = 0, lt = {},
     dg = {0, 0, 0, 0, 0}, pos = {}, ls = {}, le = {}, ts = {}, te = {}, lw = {}, lc = {}, pc = {}, sent = {}, seed = {}, seedT = {},
     pit = Pit.new((lcap > 0 and lcap or LCAPS[1]) * 2)}
   for L = 1, NL do v.pos[L], v.ls[L], v.le[L], v.ts[L], v.te[L] = 0, 0, 1, 0, 1 end
@@ -419,24 +419,26 @@ end
 
 local function push_per_voice()
   voices_dirty, dirty = false, true
-  local lsp, vrange, v5 = G.lspread * 0.01, Shuffle.VOL_MAX_DB - DB_FLOOR, Q.v5
+  local lsp, vrange, v5, pg = G.lspread * 0.01, Shuffle.VOL_MAX_DB - DB_FLOOR, Q.v5, sys.pg
   for i = 1, nva do
     local v, pid = V[i], PID[i]
     local s, h, frz = v.seed, v.ovr, v.frz
     local ivol, itune = pid.volp:get(), pid.tunep:get()
     v.volb = clamp((ivol - DB_FLOOR) / vrange, 0, 1)
     if not Sync.von or not v.volf then v.volf = v.volb end
-    v.pb = itune * pamt
+    v.pbt = itune * pamt
+    v.pb = pg and v.pb0 and v.pb0 + (v.pbt - v.pb0) * pg.e or v.pbt
     local var, sc = ov(h, "variance") * 0.01, ov(h, "scale")
     if not frz then v.cdeg = PRG.deg end
     local cd, cs = PRG.shift(v.cdeg or 1, sc)
     local fifth = Scale.fifth(sc)
     local deg = Scale.round(s.tune * ov(h, "spread") * 0.02 * Scale.size(sc)) + Scale.near(itune, sc) + cd
-    local tun, th, dg = ov(h, "tuning") + cs, THR[i], v.dg
+    local tun, th, dg, lt, lf = ov(h, "tuning") + cs, THR[i], v.dg, v.lt, pg and v.lf
     local root = cd == 0 and tun or tun + Scale.pitch(cd, sc)
     for k = 1, 5 do
       dg[k] = deg + Scale.round(Scale.steps(ov(h, MD[k]), sc) * lsp)
-      v5[k] = ratio(lad(tun + Scale.pitch(dg[k], sc), root, fifth, th[k]))
+      local st = lad(tun + Scale.pitch(dg[k], sc), root, fifth, th[k])
+      lt[k], v5[k] = st, ratio(lf and lf[k] + (st - lf[k]) * pg.e or st)
     end
     Q.five(i, LR, "set_lr")
     v.psc = sc
@@ -644,6 +646,7 @@ local function refresh_layout()
   for i = 1, NV do
     local v = V[i]
     v.pit:resize(cap * 2, v.lo * SPAN, v.hi * SPAN)
+    if v.p2 then v.p2:resize(cap * 2, v.lo * SPAN, v.hi * SPAN) end
     if cap_changed then v.lw = {} end
     v.lc, v.pc, v.nl = {}, {}, 0
   end
@@ -662,12 +665,22 @@ end
 
 local function physics_tick(now, step)
   if step and Morph.dirty then Morph.apply() end
+  local lm = step and sys.lm
+  if lm then
+    local x = min((now - lm.t0) / lm.d, 1)
+    sys.le = x * x * (3 - 2 * x)
+    if x >= 1 then
+      sys.lm = nil
+      for i = 1, NV do local v = V[i] if v.p2 then v.pit, v.p2 = v.p2, nil end end
+    end
+  end
   flush_population()
-  if sglide > 0 then
+  if sglide > 0 and (sys.sk == GLIDE_K or step and sys.n % 8 == 0) then
     sglide = sglide - 1
+    local k = sys.sk
     for i = 1, NV do
       local c, t = V[i].seed, V[i].seedT
-      for _, f in ipairs(SEEDF) do c[f] = sglide == 0 and t[f] or c[f] + (t[f] - c[f]) * GLIDE_K end
+      for _, f in ipairs(SEEDF) do c[f] = sglide == 0 and t[f] or c[f] + (t[f] - c[f]) * k end
     end
     voices_dirty = true
   end
@@ -718,17 +731,20 @@ local function physics_tick(now, step)
     if v.on then
       local ts, te, nl, frz = v.ts, v.te, v.act, v.frz
       if step and (not frz or not v.lw[2]) then
-        local pit, lw, changed = v.pit, v.lw, false
-        if not frz then pit:update(v.rlo * SPAN, v.rhi * SPAN, v.mr or 1) end
+        local pit, lw, changed, p2, e = v.pit, v.lw, false, v.p2, sys.le
+        if not frz then
+          pit:update(v.rlo * SPAN, v.rhi * SPAN, v.mr or 1)
+          if p2 then p2:update(v.rlo * SPAN, v.rhi * SPAN, v.mr or 1) end
+        end
         for L = 1, nl do
-          local a, b = pit:window(L)
+          local a, b = pit:mix(p2, e, L)
           local k = L * 2
           ts[L], te[L], wbuf[k - 1], wbuf[k] = a, b, a, b
           if not lw[k] or abs(a - lw[k - 1]) > 2e-4 or abs(b - lw[k]) > 2e-4 then changed = true end
         end
         if changed then
           for k = 1, nl * 2 do lw[k] = wbuf[k] end
-          for L = nl + 1, lcap do wbuf[L * 2 - 1], wbuf[L * 2] = pit:window(L) end
+          for L = nl + 1, lcap do wbuf[L * 2 - 1], wbuf[L * 2] = pit:mix(p2, e, L) end
           WIN_FN(i - 1, table.unpack(wbuf, 1, WIN_N))
         end
       end
@@ -755,18 +771,24 @@ local function stratified(n)
   return t
 end
 
-local function reroll_seeds(snap)
+local function reroll_seeds(snap, amt, dur)
   for _, f in ipairs(SEEDF) do
     local vals = stratified(NV)
     for i = 1, NV do
       local v = V[i]
       if not v.lck then
-        v.seedT[f] = vals[i]
-        if snap then v.seed[f] = vals[i] end
+        local x = amt and v.seedT[f] + (vals[i] - v.seedT[f]) * amt or vals[i]
+        v.seedT[f] = x
+        if snap then v.seed[f] = x end
       end
     end
   end
-  sglide = snap and 0 or GLIDE_N
+  sglide, sys.sk = snap and 0 or GLIDE_N, GLIDE_K
+  if dur and dur > 0 and not snap then
+    sglide = max(floor(dur * 7.5 + 0.5), 1)
+    sys.sk = 1 - 0.001 ^ (1 / sglide)
+    for i = 1, NV do local v = V[i] v.seed.tune = v.seedT.tune end
+  end
 end
 
 local function unload_view(v)
@@ -1175,8 +1197,14 @@ function src.nudge_count(step)
   src.set_count(want)
 end
 
-local function reseed_voices(reorder)
+local function reseed_voices(reorder, dur)
   glide = GLIDE_N
+  local morph = dur and dur > 0
+  for i = 1, NV do
+    local v = V[i]
+    if v.p2 then v.pit:bake(v.p2, sys.le or 0) v.p2 = nil end
+  end
+  sys.lm, sys.le = morph and {t0 = util.time(), d = dur} or nil, 0
   local held, any = {}, false
   for i = 1, NV do
     held[i] = V[i].frz or V[i].lck
@@ -1212,15 +1240,20 @@ local function reseed_voices(reorder)
       anyheld = true
     else
       local pit, lw = v.pit, v.lw
-      pit:reroll(v.lo * SPAN, v.hi * SPAN)
-      for L = 1, lcap do
-        local a, b = pit:window(L)
-        v.ts[L], v.te[L], wbuf[L * 2 - 1], wbuf[L * 2], lw[L * 2 - 1], lw[L * 2] = a, b, a, b, a, b
+      if morph then
+        v.p2 = Pit.new(pit.n)
+        v.p2:reroll(v.lo * SPAN, v.hi * SPAN)
+      else
+        pit:reroll(v.lo * SPAN, v.hi * SPAN)
+        for L = 1, lcap do
+          local a, b = pit:window(L)
+          v.ts[L], v.te[L], wbuf[L * 2 - 1], wbuf[L * 2], lw[L * 2 - 1], lw[L * 2] = a, b, a, b, a, b
+        end
+        if v.on then WIN_FN(i - 1, table.unpack(wbuf, 1, WIN_N)) end
       end
-      if v.on then WIN_FN(i - 1, table.unpack(wbuf, 1, WIN_N)) end
     end
   end
-  reroll_seeds()
+  reroll_seeds(false, nil, dur)
   push_per_voice()
   if anyheld then
     for i = 1, nva do if not held[i] then engine.reseed_one(i - 1) end end
@@ -1231,84 +1264,262 @@ end
 
 local function rolls(id) return params:get("lock_" .. id) == 1 end
 local function fxlocked(g) return params:get("fxlock_" .. g) == 1 end
-local function rset(id, lo, hi, e) params:set(id, (e and Dice.rndexp or Dice.rnd)(lo, hi)) end
+local R = {n = 0, amt = 1, dur = 0, PIT = {tuning = true, scale = true, spread = true}}
+for k = 1, 5 do R.PIT[MD[k]] = true end
+
+function R.put(id, v, g)
+  local val = R.val
+  if val[id] == nil then R.n = R.n + 1 R.ids[R.n] = id end
+  val[id], R.grp[id] = v, g
+end
+local function rset(id, lo, hi, e) R.put(id, (e and Dice.rndexp or Dice.rnd)(lo, hi)) end
 
 local DICE = {
   {"tune", function()
-    local c = Dice.pick(Dice.TUNING)
+    local c = Dice.fresh(Dice.TUNING)
     for i, r in ipairs(Dice.tuning_rows(c)) do
-      params:set(MD[i], r.interval) params:set("weight" .. i, r.weight) params:set("vdb" .. i, r.db)
+      R.put(MD[i], r.interval) R.put("weight" .. i, r.weight) R.put("vdb" .. i, r.db)
     end
     if locked_count() == 0 then
-      params:set("tuning", Dice.roll_root())
-      params:set("scale", random(Scale.CHROMATIC - 1))
+      R.put("tuning", Dice.roll_root())
+      R.put("scale", random(Scale.CHROMATIC - 1))
     end
-    params:set("spread", Dice.rnd(15, 100) * c.spread)
+    R.put("spread", Dice.rnd(15, 100) * c.spread)
   end},
   {"motion", function()
-    local c = Dice.pick(Dice.MOTION)
+    local c = Dice.fresh(Dice.MOTION)
     local p = Dice.chance(35) and Dice.pick_contrast(Dice.MOTION, c) or c
     rset("motionrate", c.mr[1], c.mr[2], true)
     rset("pitchrate", p.mr[1], p.mr[2], true)
     rset("rateslew", c.slew[1], c.slew[2], true)
-    params:set("reverse", Dice.rnd(c.rev[1], c.rev[2]) * 100)
+    R.put("reverse", Dice.rnd(c.rev[1], c.rev[2]) * 100)
     rset("ampfloor", c.floor[1], c.floor[2])
   end},
   {"space", function()
-    local c = Dice.pick(Dice.SPACE)
+    local c = Dice.fresh(Dice.SPACE)
     rset("panwidth", c.pan[1], c.pan[2])
     rset("variance", 0, 100)
     if not fxlocked("delay") then
       local d = c.dly
-      if Sync.dly_synced() then params:set("d_div", random(3, 14)) end
+      if Sync.dly_synced() then R.put("d_div", random(3, 14)) end
       rset("d_time", d.time[1], d.time[2], true) rset("d_fb", d.fb[1], d.fb[2]) rset("d_lpf", d.lpf[1], d.lpf[2], true)
       rset("d_hpf", d.hpf[1], d.hpf[2], true) rset("d_stereo", d.stereo[1], d.stereo[2]) rset("d_duck", d.duck[1], d.duck[2])
       rset("d_wrate", d.wrate[1], d.wrate[2]) rset("d_wdepth", d.wdepth[1], d.wdepth[2])
     end
     if not fxlocked("shimmer") then
       local h = c.shm
-      params:set("sh_oct", random(h.oct[1], h.oct[2]))
+      R.put("sh_oct", random(h.oct[1], h.oct[2]))
       rset("sh_fb", h.fb[1], h.fb[2]) rset("sh_pitchv", h.pitchv[1], h.pitchv[2]) rset("sh_fbdelay", h.fbdelay[1], h.fbdelay[2])
       rset("sh_lowpass", h.lpf[1], h.lpf[2], true) rset("sh_hipass", h.hpf[1], h.hpf[2], true)
     end
   end},
   {"shape", function()
-    local c = Dice.pick(Dice.SHAPE)
+    local c = Dice.fresh(Dice.SHAPE)
     for i = 1, NV do
       if not V[i].lck then
         local cc = random() < 0.35 and Dice.pick(Dice.SHAPE) or c
         local a, w = Dice.rnd(cc.start[1], cc.start[2]), Dice.rnd(cc.width[1], cc.width[2])
         if a + w > 1 then a = max(0, 1 - w) end
-        params:set(PID[i].bstart, a * 100)
-        params:set(PID[i].bwidth, w * 100)
+        R.put(PID[i].bstart, a * 100)
+        R.put(PID[i].bwidth, w * 100)
       end
     end
   end},
   {"fx", function()
-    local set = function(id, v) params:set(id, v) end
-    Dice.fx_roll(set, fxlocked)
-    Dice.fx_settings(set, fxlocked)
+    Dice.fx_roll(R.put, fxlocked)
+    Dice.fx_settings(R.put, fxlocked)
+  end},
+  {"lfo", function() Dice.lfo_roll(R.put, orig and "plfo") end},
+  {"voice", function()
+    for i = 1, NV do
+      if not V[i].lck then
+        R.put(PID[i].vol, Dice.rnd(-24, 3))
+        if not orig then R.put(PID[i].tune, Shuffle.snap(random(Shuffle.PITCH_LO, Shuffle.PITCH_HI), R.val.scale)) end
+      end
+    end
   end}
 }
 
+function R.fxcap(amt)
+  local OFF, val, full, keep, n = Dice.FXOFF, R.val, {}, {}, 0
+  for k = 1, R.n do
+    local id = R.ids[k]
+    local o = OFF[id]
+    if o then
+      local x = params:get(id)
+      local was, want = x > o, val[id] > o
+      if was ~= want then
+        if random() < amt then full[id] = true
+        else
+          val[id] = x
+          if was then keep[#keep + 1] = id end
+        end
+      end
+      if (full[id] and want) or (not full[id] and was) then n = n + 1 end
+    end
+  end
+  while n > Dice.FX_MAX and #keep > 0 do
+    local id = table.remove(keep, random(#keep))
+    val[id], full[id], n = OFF[id], true, n - 1
+  end
+  return full
+end
+
+function R.build(amt, tw)
+  local P, OFF, val, mode, gon, A0, A1, c = params, Dice.OFF, R.val, {}, {}, {}, {}, {n = 0}
+  local full = amt < 1 and R.fxcap(amt)
+  local function lit(id, x) local o = OFF[id] return abs(x - o) > 1e-4 * max(1, abs(o)) end
+  local function aud(G)
+    if A0[G] == nil then
+      local a, b = false, false
+      for _, id in ipairs(Dice.GATE[G]) do
+        local x = P:get(id)
+        a, b = a or lit(id, x), b or lit(id, mode[id] and val[id] or x)
+      end
+      A0[G], A1[G] = a, b
+    end
+    return A0[G], A1[G]
+  end
+  local function add(q) c.n = c.n + 1 c[c.n] = q end
+  for k = 1, R.n do
+    local id = R.ids[k]
+    local p, g = P:lookup_param(id), R.grp[id]
+    local m = (amt >= 1 or full[id]) and 1
+    if not m then
+      if g then
+        if gon[g] == nil then gon[g] = random() < amt end
+        m = gon[g] and 1
+      elseif p.t == P.tCONTROL or p.t == P.tTAPER or id:find("^%dtune") then m = 2
+      else m = random() < amt and 1 end
+    end
+    mode[id] = m
+  end
+  for k = 1, R.n do
+    local id = R.ids[k]
+    local m = mode[id]
+    if m then
+      local p, v, vi = P:lookup_param(id), val[id], tonumber(id:match("^%d"))
+      local pit = R.PIT[id] or id:find("^%dtune")
+      if pit and m == 2 then
+        if vi then v = Shuffle.snap(p:get() + (v - p:get()) * amt, mode.scale and val.scale or P:get("scale"))
+        else
+          local a = p:get_raw()
+          p:set(v, true)
+          p:set_raw(a + (p:get_raw() - a) * amt, true)
+          v = p:get()
+          p:set_raw(a, true)
+        end
+      end
+      local x, disc, sg, lv, h = p:get(), pit or not (p.t == P.tCONTROL or p.t == P.tTAPER), tw and Dice.group(id), tw and Dice.LEVEL[id]
+      if sg then
+        local a0, a1 = aud(sg)
+        h = not a0 and 4 or not a1 and 3 or not disc and 0
+      elseif lv then
+        local a0, a1 = aud(lv)
+        h = a0 and (a1 and 0 or 3) or a1 and 2 or 4
+      elseif OFF[id] and tw then
+        local was, want = lit(id, x), lit(id, v)
+        h = disc and (Dice.LEVEL[id .. "_depth"] and was ~= want and (want and 4 or 3) or 3) or was and (want and 0 or 1) or 2
+      else
+        h = disc and (tw and pit and 4 or 3) or 0
+      end
+      if h and disc then
+        if v ~= x then
+          local q = {p, nil, v, x, nil, vi, h, true}
+          local d = tw and h == 3 and Dice.LEVEL[id .. "_depth"] and P:lookup_param(id .. "_depth")
+          if d and lit(id, x) then
+            local r = d:get_raw()
+            add({d, r, 0, r, Morph.eps(d), nil, 1})
+            q[9] = {d, r}
+          end
+          add(q)
+        end
+      elseif h then
+        local a = p:get_raw()
+        p:set(v, true)
+        local b = p:get_raw()
+        p:set_raw(a, true)
+        if m == 2 then b = a + (b - a) * amt end
+        local s = lv and h == 2 and 0 or a
+        if abs(b - s) > 1e-9 or s ~= a then
+          local q, n = {p, s, b, a, id:find("^%db") and 0 or Morph.eps(p), vi, h}, c.n + 1
+          if b < a and id:find("^%dbwidth") and c[n - 1] and c[n - 1][1].id == vi .. "bstart" then c[n], n = c[n - 1], n - 1 end
+          c[n], c.n = q, c.n + 1
+        end
+      end
+    end
+  end
+  return c
+end
+
+function R.reseed(amt, dur) if amt >= 1 then reseed_voices(true, dur) else reroll_seeds(false, amt, dur) end end
+
 local function dice()
+  local amt, dur, c = R.amt, R.dur
+  R.tw, R.ids, R.val, R.grp, R.n = nil, {}, {}, {}, 0
   glide = GLIDE_N
   Morph.gesture(function()
     ovr_capture()
     dicing = true
-    for _, d in ipairs(DICE) do if rolls(d[1]) and not (d[1] == "tune" and orig) then d[2]() end end
-    if not fxlocked("lfo") then Dice.lfo_roll(params, orig and "plfo") end
-    if rolls("voice") then
-      for i = 1, NV do
-        if not V[i].lck then
-          params:set(PID[i].vol, Dice.rnd(-24, 3))
-          if not orig then params:set(PID[i].tune, Shuffle.snap(random(Shuffle.PITCH_LO, Shuffle.PITCH_HI))) end
+    for _, x in ipairs(DICE) do
+      local id = x[1]
+      if id == "lfo" and not fxlocked("lfo") or id ~= "lfo" and rolls(id) and not (id == "tune" and orig) then x[2]() end
+    end
+    c = R.build(amt, dur > 0)
+    if dur <= 0 then for k = 1, c.n do local q = c[k] if q[8] then q[1]:set(q[3]) else q[1]:set_raw(q[3]) end end end
+    dicing = false
+    if dur <= 0 then R.reseed(amt) end
+  end)
+  if dur > 0 then
+    c.t0, c.d, R.tw = util.time(), dur, c
+    sys.pgstart(dur)
+    R.reseed(amt, dur)
+  end
+end
+
+function R.soft()
+  if R.dur > 0 then sys.pgstart(R.dur) end
+  reseed_voices(nil, R.dur)
+end
+
+function R.tick(now)
+  local c = R.tw
+  local x, j = min((now - c.t0) / c.d, 1), 0
+  ovr_capture()
+  dicing = true
+  for k = 1, c.n do
+    local q = c[k]
+    local p, vi, h = q[1], q[6], q[7]
+    local y = h == 1 and min(x * 2, 1) or h == 2 and max(x * 2 - 1, 0) or h == 3 and (x >= 0.5 and 1 or 0) or h == 4 and 1 or x
+    if not (vi and V[vi].lck) then
+      if q[8] then
+        if p:get() == q[4] then
+          if y < 1 then
+            j = j + 1
+            c[j] = q
+          else
+            p:set(q[3])
+            local d = q[9]
+            if d and d[1]:get_raw() == 0 then d[1]:set_raw(d[2]) end
+          end
+        end
+      else
+        local cur = p:get_raw()
+        if abs(cur - q[4]) <= 1e-9 then
+          local r = y >= 1 and q[3] or q[2] + (q[3] - q[2]) * y * y * (3 - 2 * y)
+          if r ~= cur and (y >= 1 or abs(r - cur) >= q[5]) then p:set_raw(r) q[4] = p:get_raw() end
+          if y < 1 then
+            j = j + 1
+            c[j] = q
+          end
         end
       end
     end
-    dicing = false
-    reseed_voices(true)
-  end)
+  end
+  for k = j + 1, c.n do c[k] = nil end
+  c.n = j
+  dicing = false
+  if x >= 1 then R.tw = nil Morph.gesture(function() end) end
 end
 
 local function state_get()
@@ -1326,8 +1537,10 @@ end
 
 local function state_set(t)
   freeze_refresh()
+  sys.lm = nil
   for i = 1, NV do
     local v, s = V[i], t.v[i]
+    v.p2 = nil
     local p, sd = v.pit, s.sd
     v.lck = params:get("lock_v" .. i) == 1
     v.ovr, v.pin = v.lck and s.o or nil, v.lck and s.pin or nil
@@ -1384,11 +1597,13 @@ end
 
 local function pset_read(fn)
   Undo.clear()
+  R.tw = nil
   local f = io.open(fn, "r")
   if f then
     local s = f:read("a")
     f:close()
-    for id, d in pairs({prog = 1, prog_sync = 2, prog_div = 18, prog_time = 8, prog_c1 = 2, prog_c2 = 7, prog_c3 = 5, prog_c4 = 6, prog_chance = 100, rec_lsrc = 1, super_mix = 0, prism_tone = 50}) do
+    for id, d in pairs({prog = 1, prog_sync = 2, prog_div = 18, prog_time = 8, prog_c1 = 2, prog_c2 = 7, prog_c3 = 5, prog_c4 = 6, prog_chance = 100, rec_lsrc = 1, super_mix = 0, prism_tone = 50,
+      roll_amt = 100, roll_time = 0}) do
       if not s:find('"' .. id .. '"', 1, true) then params:set(id, d) end
     end
   end
@@ -1410,7 +1625,7 @@ function UN.build(first, last)
     local id = p and p.id
     if id and p.t ~= P.tSEPARATOR and p.t ~= P.tGROUP and p.t ~= P.tTRIGGER and p.t ~= P.tTEXT and not UN_SKIP[id]
       and not id:find("^%dfile$") and not id:find("^do_") and not id:find("^rec_") and not id:find("^bounce_")
-      and not id:find("^fxlock_") then
+      and not id:find("^fxlock_") and not id:find("^roll_") then
       UN.ids[#UN.ids + 1] = id
     end
   end
@@ -1425,6 +1640,7 @@ end
 
 function UN.restore(t)
   local p = t.p
+  R.tw = nil
   Morph.hold(function()
     for k, id in ipairs(UN.ids) do
       local x = p[k]
@@ -1627,10 +1843,57 @@ local function reso_update()
   for i = 1, 5 do
     local st = d[i] + cr
     if cd ~= 0 and st == floor(st) then st = Scale.snap(st, sc) end
-    local f = 440 * 2 ^ ((base + st) / 12)
+    local f, fr = 440 * 2 ^ ((base + st) / 12), sys.pg and reso.fr
+    if fr then f = fr[i] * (f / fr[i]) ^ sys.pg.e end
     if reso.sent[i] ~= f then reso.sent[i], diff = f, true end
   end
   if diff then engine.reso_freqs(table.unpack(reso.sent, 1, 5)) end
+end
+
+function sys.pgstart(d)
+  for i = 1, NV do
+    local v = V[i]
+    local s, lf = v.sent, v.lf or {}
+    if s[LR[1]] then
+      for k = 1, 5 do lf[k] = 12 * math.log(s[LR[k]], 2) end
+      v.lf, v.pb0 = lf, v.pbt and v.pb
+    else
+      v.lf, v.pb0 = nil, nil
+    end
+  end
+  reso.fr = reso.sent[5] and {table.unpack(reso.sent, 1, 5)} or nil
+  sys.pg = {t0 = util.time(), d = d, e = 0}
+end
+
+function sys.pgtick(now)
+  local pg = sys.pg
+  local x = min((now - pg.t0) / pg.d, 1)
+  local e, v5, P = x * x * (3 - 2 * x), Q.v5, matrix.PHALF
+  pg.e = e
+  for i = 1, nva do
+    local v = V[i]
+    local lf, lt, s = v.lf, v.lt, v.sent
+    if lf and (v.on or x >= 1) then
+      local mv = x >= 1
+      for k = 1, 5 do
+        local r, w = ratio(lf[k] + (lt[k] - lf[k]) * e), s[LR[k]]
+        v5[k] = r
+        if not w or abs(r - w) > w * 6e-4 then mv = true end
+      end
+      if mv then Q.five(i, LR, "set_lr") end
+    end
+    if v.pb0 then
+      v.pb = v.pb0 + (v.pbt - v.pb0) * e
+      local pf = clamp((v.pb + v.pst) / Shuffle.PITCH_HI, -1, 1)
+      if floor(pf * P + 0.5) ~= floor(v.pitchf * P + 0.5) then dirty = true end
+      v.pitchf = pf
+    end
+  end
+  if reso.fr then reso_update() end
+  if x >= 1 then
+    sys.pg, reso.fr = nil, nil
+    for i = 1, NV do V[i].lf, V[i].pb0 = nil, nil end
+  end
 end
 
 function PRG.seq()
@@ -2065,11 +2328,18 @@ local function setup_params()
     p.string = function(q) return q:get() <= 0 and "OFF" or s(q) end
   end
 
-  group("gen", "RANDOMIZE", 11)
+  group("gen", "RANDOMIZE", 13)
   trig("do_dice", "Randomize!", function() Undo.mark() dice() end)
-  trig("do_reseed", "Reseed Voices", function() Undo.mark() reseed_voices() end)
+  trig("do_reseed", "Reseed Voices", function() Undo.mark() R.soft() end)
   trig("do_undo", "Undo", undo)
   trig("do_redo", "Redo", redo)
+  ctl("roll_amt", "Roll Amount", 1, 100, "lin", 1, 100, "%", function(v) R.amt = v * 0.01 end)
+  str("roll_amt", function(p) local v = p:get() return v >= 100 and "full" or string.format("%d%%", floor(v + 0.5)) end)
+  tap("roll_time", "Roll Time", 0, 120, 0, 4, "s", function(v) R.dur = v < 0.05 and 0 or v end)
+  str("roll_time", function(p)
+    local v = p:get()
+    return v < 0.05 and "instant" or v < 60 and string.format("%.1f s", v) or string.format("%d:%02d", floor(v / 60), floor(v % 60))
+  end)
   num("lseed", "layer order", 1, 9999, 1, nil, function() pop_dirty, dirty = true, true end)
   for _, k in ipairs({"tune", "motion", "space", "shape", "voice"}) do opt("lock_" .. k, k, {"roll", "hold"}) end
   opt("lock_fx", "effects", {"roll", "hold"})
@@ -2358,7 +2628,7 @@ local COMBOS = {
   ["12"] = {short = src.reload, long = function() toggle_sel("freeze") end},
   ["13"] = {short = function() Undo.mark() dice() end, long = function() toggle("freeze_all") end},
   ["23"] = {short = function() toggle_sel("lock_v") end, long = undo},
-  ["123"] = {short = function() Undo.mark() reseed_voices() end, long = redo}
+  ["123"] = {short = function() Undo.mark() R.soft() end, long = redo}
 }
 
 function enc(n, d)
@@ -2442,7 +2712,7 @@ end
 local MORPH_SKIP = {morph = true, source = true, src_norm = true, rev_freeze = true, chunk = true, lseed = true, level = true, quality = true, rev_type = true, d_series = true, binaural = true}
 local function morph_skip(id)
   return MORPH_SKIP[id] or id:find("^morph") or id:find("^prog") or id:find("^[vrp]lfo") or id:find("^do_") or id:find("^lock_")
-    or id:find("^freeze") or id:find("^rec_") or id:find("^bounce_")
+    or id:find("^freeze") or id:find("^rec_") or id:find("^bounce_") or id:find("^roll_")
 end
 
 local CFG = {path = norns.state.data .. "settings",
@@ -2487,7 +2757,9 @@ local function frame()
   if sys.n % 2 == 0 then
     Sync.tick(now)
     PRG.tick(now)
+    if R.tw and sys.n % 4 == 2 then R.tick(now) end
     physics_tick(now, sys.n % 4 == 0)
+    if sys.pg then sys.pgtick(now) end
     Grid.tick(now)
     if sys.pd then sys.pd, dirty = false, true end
   end
@@ -2637,7 +2909,7 @@ function init()
     end,
     trig = function(top)
       Undo.mark()
-      if top then reseed_voices() else dice() end
+      if top then R.soft() else dice() end
       pop_show("fx", top and "reseed" or "randomize")
     end
   }

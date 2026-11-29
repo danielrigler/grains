@@ -118,6 +118,22 @@ function P:load(t)
   trim(self, n)
 end
 
+function P:mix(o, e, k)
+  local i = k * 2 - 1
+  local p = self.pos
+  local x, y = p[i], p[i + 1]
+  if not x or not y then return 0, 1 end
+  local q = o and o.pos
+  if q and q[i] and q[i + 1] then x, y = x + (q[i] - x) * e, y + (q[i + 1] - y) * e end
+  if x > y then x, y = y, x end
+  return x * INV, y * INV
+end
+
+function P:bake(o, e)
+  local p, q = self.pos, o.pos
+  for i = 1, self.n do if q[i] then p[i] = p[i] + (q[i] - p[i]) * e end end
+end
+
 function P:window(k)
   local i = k * 2 - 1
   local x, y = self.pos[i], self.pos[i + 1]

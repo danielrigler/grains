@@ -4,8 +4,8 @@ local floor, max, min, random = math.floor, math.max, math.min, math.random
 local count, mark, snapfn, S, key = function() return 0 end, function() end, nil, nil, nil
 local LIM = M.FLIP * 4294967296
 
-function M.snap(x)
-  local v = snapfn and snapfn(x) or floor(x + 0.5)
+function M.snap(x, k)
+  local v = k and S.snap(x, k) or snapfn and snapfn(x) or floor(x + 0.5)
   while v > M.PITCH_HI do v = v - 12 end
   while v < M.PITCH_LO do v = v + 12 end
   return v
