@@ -60,6 +60,7 @@
 -- @infinitedigits
 
 local MusicUtil = require "musicutil"
+local listselect = require "listselect"
 local installer = include("grains/lib/installer/installer").new()
 engine.name = "grains"
 local tape = include "grains/lib/tape"
@@ -1087,10 +1088,32 @@ local function fresh_pool(roll)
   return #pool > 0 and pool or file_list
 end
 
-local function scan_source(after)
+local function src_dir()
   local dir = params:get("source")
-  if not dir or dir == "" or dir == "-" then dir = AUDIO end
-  if dir:sub(-1) ~= "/" then dir = dir:match("^(.*/)") or AUDIO end
+  if not dir or dir == "" or dir == "-" then return AUDIO end
+  return dir:sub(-1) == "/" and dir or dir:match("^(.*/)") or AUDIO
+end
+
+local function browse(dir)
+  local D = _path.dust
+  dir = dir or src_dir()
+  if dir:sub(1, #D) ~= D then dir = AUDIO end
+  local rel = dir == D and "dust/" or dir:sub(#D + 1)
+  local list = {"> use " .. (#rel > 20 and ".." .. rel:sub(-18) or rel)}
+  if dir ~= D then list[2] = "../" end
+  for _, e in ipairs(util.scandir(dir)) do
+    if e:sub(-1) ~= "/" then break end
+    list[#list + 1] = e
+  end
+  listselect.enter(list, function(s)
+    if s == list[1] then params:set("source", dir)
+    elseif s == "../" then browse(dir:match("^(.*/)[^/]+/$"))
+    elseif s ~= "cancel" then browse(dir .. s) end
+  end)
+end
+
+local function scan_source(after)
+  local dir = src_dir()
   if dir == scanned_dir then return #file_list > 0 end
   if after then scan_wait = after end
   if scan_busy then return nil end
@@ -1980,7 +2003,8 @@ local function key_fx()
   engine.gl_ratios(0.5, f and 0.7491535 or 0.5, f and 1.4983071 or 2, 2)
 end
 
-local function short_name(v, dir)
+local function short_name(v, dir, n)
+  n = n or 24
   if type(v) ~= "string" or v == "" or v == "-" then return "-" end
   local s
   if dir then
@@ -1991,7 +2015,12 @@ local function short_name(v, dir)
     local stem, ext = s:match("^(.+)%.(%w+)$")
     if stem and #ext <= 4 then s = stem end
   end
-  return #s > 24 and s:sub(1, 22) .. ".." or s
+  return #s > n and s:sub(1, n - 2) .. ".." or s
+end
+
+local function rjust(name, val)
+  local px = math.max(4, 126 - screen.text_extents(name) - screen.text_extents(val))
+  return name .. string.rep(" ", px // 4) .. string.rep("\u{200A}", px % 4) .. val
 end
 
 local function setup_params()
@@ -2014,7 +2043,7 @@ local function setup_params()
   local function fxlock(g, d) params:add_binary("fxlock_" .. g, "Lock", "toggle", d or 0) end
   local function group(id, name, n) params:add_group("grains_" .. id, name, n) end
   local OFFON, TB, NORM = {"OFF", "ON"}, {"free", "clock"}, {"OFF", "-6 dB"}
-  local HIDDEN = {"grains_tune", "level", "lseed", "morph_seed", "grains_hold"}
+  local HIDDEN = {"grains_tune", "level", "lseed", "morph_seed", "grains_hold", "source"}
   local function vlfo_apply()
     Sync.vset(params:get("vlfo_shape"), params:get("vlfo_freq"), params:get("vlfo_depth"))
     Sync.vlagdirty = false
@@ -2414,13 +2443,14 @@ local function setup_params()
     end)
   end
 
-  group("src", "SOURCE", NV + 7)
+  group("src", "SOURCE", NV + 8)
   trig("do_clear", "Unload All", function() Undo.mark() clear_all() end)
   trig("do_reload", "Load Random", src.reload)
   for n = 1, NV do trig("do_load" .. n, "Load " .. n .. " Random", function() Undo.mark() load_n(n) end) end
-  params:add_file("source", "Folder", AUDIO)
-  act("source", function() scanned_dir = nil end)
-  str("source", function(p) return short_name(p:get(), true) end)
+  params:add_text("source", "Folder", AUDIO)
+  trig("do_folder", "Folder", function() browse() end)
+  local fold = params:lookup_param("do_folder")
+  act("source", function(v) scanned_dir, fold.name = nil, rjust("Folder", short_name(v, true, 16)) end)
   trig("do_rescan", "Re-scan Folder", function() scanned_dir = nil scan_source() end)
   ctl("chunk", "Slice Length", 0.1, 300, "exp", 0, 15, "s")
   local function mmss(v) v = floor(v + 0.5) return string.format("%d:%02d", floor(v / 60), v % 60) end
