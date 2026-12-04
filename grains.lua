@@ -1555,7 +1555,7 @@ local function state_get()
     vs[i] = {f = v.file, at = v.at, len = v.len, sd = sd, p = v.pit:dump(), o = o,
       pin = v.lck and v.pin or nil, r = v.frz and {v.rlo, v.rhi, v.vd} or nil}
   end
-  return {v = vs, ord = {table.unpack(lord, 1, lord_n)}, dens = floor(DENSP:get()), m = Morph.save()}
+  return {v = vs, ord = {table.unpack(lord, 1, lord_n)}, dens = floor(DENSP:get()), m = Morph.save(), eq = 2}
 end
 
 local function state_set(t)
@@ -1587,6 +1587,12 @@ local function state_set(t)
   local d = min(t.dens, DENSP.max)
   params:set("density", d, true)
   dfrac = DENSP.max > 0 and d / DENSP.max or 0
+  if t.eq ~= 2 then
+    for _, s in pairs({t.m.a, t.m.b, t.m.c}) do
+      for _, id in ipairs({"eq_low", "eq_mid", "eq_high"}) do if s[id] then s[id] = s[id] * 0.5 + 0.25 end end
+    end
+    t.eq = 2
+  end
   Morph.load(t.m)
   params:set("morph", Morph.pos * 100, true)
   push_vps()
@@ -2032,7 +2038,7 @@ local function setup_params()
     elseif type(a) == "number" then local k = a a = function(v) send(id, v * k) end end
     if a then params:set_action(id, a) end
   end
-  local function ctl(id, name, lo, hi, warp, step, def, unit, a) params:add_control(id, name, controlspec.new(lo, hi, warp, step, def, unit)) act(id, a) end
+  local function ctl(id, name, lo, hi, warp, step, def, unit, a, q) params:add_control(id, name, controlspec.new(lo, hi, warp, step, def, unit, q)) act(id, a) end
   local function pct(id, name, def, a) ctl(id, name, 0, 100, "lin", 1, def, "%", a or 0.01) end
   local function opt(id, name, list, def, a) params:add_option(id, name, list, def or 1) act(id, a) end
   local function num(id, name, lo, hi, def, fmt, a) params:add_number(id, name, lo, hi, def, fmt) act(id, a) end
@@ -2271,9 +2277,9 @@ local function setup_params()
   fxlock("chorus")
 
   group("eq", "EQ", 5)
-  ctl("eq_low", "Bass", -20, 20, "lin", 0.5, 0, "dB", true)
-  ctl("eq_mid", "Mid", -20, 20, "lin", 0.5, 0, "dB", true)
-  ctl("eq_high", "Treble", -20, 20, "lin", 0.5, 0, "dB", true)
+  ctl("eq_low", "Bass", -40, 40, "lin", 0.5, 0, "dB", true, 0.00625)
+  ctl("eq_mid", "Mid", -40, 40, "lin", 0.5, 0, "dB", true, 0.00625)
+  ctl("eq_high", "Treble", -40, 40, "lin", 0.5, 0, "dB", true, 0.00625)
   ctl("tilt", "Tilt", -1, 1, "lin", 0.01, 0, "", 12)
   fxlock("eq")
 

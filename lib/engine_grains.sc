@@ -832,12 +832,13 @@ Engine_grains : CroneEngine {
             });
 
             keep.(SynthDef(\grainseq, {
-                arg bus, low = 0, mid = 0, high = 0;
-                var sig = In.ar(bus, 2), m = Lag.kr(mid, 0.05);
-                sig = BLowShelf.ar(sig, 110, 1.4, Lag.kr(low, 0.05));
-                sig = BPeakEQ.ar(sig, 1000, 1.4 / ((m.abs * 0.041667) + 1), m);
-                sig = BHiShelf.ar(sig, 6000, 1.4, Lag.kr(high, 0.05));
-                ReplaceOut.ar(bus, sig);
+                arg bus, low = 0, mid = 0, high = 0, flush = 1;
+                var sig = In.ar(bus, 2), lo = Lag.kr(low, 0.05), m = Lag.kr(mid, 0.05), t;
+                sig = BLowShelf.ar(sig, 110, (1 - (0.6957 / (lo * 0.0575646).cosh)).max(0.6), lo);
+                sig = BPeakEQ.ar(sig, 1600, 1.6 / ((m.abs * 0.05) + 1), m);
+                sig = BHiShelf.ar(sig, 6500, 1.8, Lag.kr(high, 0.05));
+                t = (sig * 0.4 + 0.05).clip2(1);
+                ReplaceOut.ar(bus, LeakDC.ar(t * (t.squared * -0.33333 + 1) * 2.5 - 0.124896 - sig, 0.9995) * Lag.kr(1 - flush, 0.04) + sig);
             }));
 
             keep.(SynthDef(\grainstape, {
