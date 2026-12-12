@@ -318,9 +318,10 @@ local function vis(on, ...)
 end
 
 function S.vis()
-  local pl, d, h, on, v, r, p = pv("rev_type") == 1, DLY.synced(), HALO.synced(), S.mo_on(), S.von, S.ron, S.pon
+  local rt, d, h, on, v, r, p = pv("rev_kind"), DLY.synced(), HALO.synced(), S.mo_on(), S.von, S.ron, S.pon
   local m = on and S.mo_synced()
-  vis(pl, "rev_freeze", "rev_series", "d_series", "rev_decay", "rev_damp", "rev_pre", "rev_mdepth", "rev_mrate")
+  vis(rt ~= 1, "rev_freeze", "rev_series", "d_series", "rev_decay", "rev_damp", "rev_pre", "rev_mdepth", "rev_mrate")
+  vis(rt == 3, "rev_shim")
   vis(d, "d_div") vis(not d, "d_time")
   vis(h, "halo_div") vis(not h, "halo_time")
   vis(on, "morph_depth", "morph_shape", "morph_sync", "morph_slew")

@@ -1,7 +1,7 @@
 --
 --
 --
---          grains v0.29
+--          grains v0.30
 --           @dddstudio
 --
 --
@@ -1635,6 +1635,8 @@ local function pset_read(fn)
       roll_amt = 100, roll_time = 0}) do
       if not s:find('"' .. id .. '"', 1, true) then params:set(id, d) end
     end
+    local o = not s:find('"rev_kind"', 1, true) and s:match('"rev_type":%s*(%d+)')
+    if o then params:set("rev_kind", ({2, 1, 3})[tonumber(o)] or 2) end
   end
   if params:get("fx_lockall") == 1 then sys.fxprev = nil sys.lockall(true) end
   local ok, t = pcall(loadfile(fn .. PSX, "t", {}))
@@ -1645,7 +1647,7 @@ local function pset_read(fn)
 end
 
 local UN = {ids = {}}
-local UN_SKIP = {source = true, src_norm = true, rev_freeze = true, morph = true, density = true, quality = true, rev_type = true, d_series = true, binaural = true}
+local UN_SKIP = {source = true, src_norm = true, rev_freeze = true, morph = true, density = true, quality = true, rev_kind = true, d_series = true, binaural = true}
 
 function UN.build(first, last)
   local P = params
@@ -1846,10 +1848,12 @@ local function fxstr(id)
 end
 
 local function rev_route()
-  local db, sysrev = params:get("reverb_mix"), params:get("rev_type") == 2
-  local on = db > -40
+  local db, ty = params:get("reverb_mix"), params:get("rev_kind")
+  local sysrev, on, b = ty == 1, db > -40, ty == 3 and 1 or 0
   local w = (on and not sysrev) and amp(db) or 0
-  if (sysrev or not on) and params:get("rev_freeze") == 1 then params:set("rev_freeze", 0) end
+  if (sysrev or not on or sys.rev_t ~= ty) and params:get("rev_freeze") == 1 then params:set("rev_freeze", 0) end
+  sys.rev_t = ty
+  if sys.rev_b ~= b then sys.rev_b = b engine.rev_bib(b) end
   if sys.rev_w ~= w then sys.rev_w = w engine.rev_mix(w) end
   if sys.rev == nil then return end
   if not (sysrev and on) then return params:set("reverb", 1) end
@@ -2177,12 +2181,12 @@ local function setup_params()
 
   FXM.split = #params.params + 1
 
-  group("reverb", "REVERB", 10)
-  opt("rev_type", "Type", {"plate", "system"}, 1, function() rev_route() Sync.vis() end)
+  group("reverb", "REVERB", 11)
+  opt("rev_kind", "Type", {"system", "dattorro", "bib"}, 2, function() rev_route() Sync.vis() if sys.cfg then sys.cfg() end end)
   tap("reverb_mix", "Mix", -40, 18, -40, 0, "dB", rev_route)
   str("reverb_mix", function(p) return fast_db(p:get()) end)
   flag("rev_freeze", "Freeze", function(v)
-    if v == 1 and (params:get("reverb_mix") <= -40 or params:get("rev_type") == 2) then return params:set("rev_freeze", 0) end
+    if v == 1 and (params:get("reverb_mix") <= -40 or params:get("rev_kind") == 1) then return params:set("rev_freeze", 0) end
     send("rev_freeze", v)
   end)
   params:set_save("rev_freeze", false)
@@ -2191,6 +2195,7 @@ local function setup_params()
   ctl("rev_pre", "Pre Delay", 0, 250, "lin", 1, 20, "ms", 0.001)
   pct("rev_mdepth", "Mod Depth", 30)
   ctl("rev_mrate", "Mod Rate", 0.05, 5, "exp", 0, 0.5, "Hz", true)
+  pct("rev_shim", "Shimmer", 50)
   ctl("rev_series", "Delay > Reverb", 0, 100, "lin", 1, 25, "%", function(v)
     send("rev_series", v * 0.01)
     params:set("d_series", v, true)
@@ -2745,14 +2750,14 @@ function key(n, z)
   if z == 1 then Keys.press(n) else Keys.release(n) end
 end
 
-local MORPH_SKIP = {morph = true, source = true, src_norm = true, rev_freeze = true, chunk = true, lseed = true, level = true, quality = true, rev_type = true, d_series = true, binaural = true}
+local MORPH_SKIP = {morph = true, source = true, src_norm = true, rev_freeze = true, chunk = true, lseed = true, level = true, quality = true, rev_kind = true, d_series = true, binaural = true}
 local function morph_skip(id)
   return MORPH_SKIP[id] or id:find("^morph") or id:find("^prog") or id:find("^[vrp]lfo") or id:find("^do_") or id:find("^lock_")
     or id:find("^freeze") or id:find("^rec_") or id:find("^bounce_") or id:find("^roll_")
 end
 
 local CFG = {path = norns.state.data .. "settings",
-  ids = {"auto_update", "rec_gain", "rec_max", "rec_norm", "rec_src", "rec_mon", "bounce_len", "bounce_xf", "rec_lnorm", "rec_mode", "rec_llen", "rec_lpre", "rec_lmon", "rec_lsrc", "source", "chunk", "src_norm", "quality", "rev_type", "binaural"}}
+  ids = {"auto_update", "rec_gain", "rec_max", "rec_norm", "rec_src", "rec_mon", "bounce_len", "bounce_xf", "rec_lnorm", "rec_mode", "rec_llen", "rec_lpre", "rec_lmon", "rec_lsrc", "source", "chunk", "src_norm", "quality", "rev_kind", "binaural"}}
 
 function CFG.save()
   local t, o, diff = {}, {"return "}, false
@@ -2765,7 +2770,7 @@ function CFG.save()
   if not diff then return end
   ser(t, o)
   local f = io.open(CFG.path, "w")
-  if f then f:write(table.concat(o)) f:close() end
+  if f then f:write(table.concat(o)) f:close() CFG.t = t end
 end
 
 function CFG.init()
@@ -2775,6 +2780,7 @@ function CFG.init()
   end
   local ok, t = pcall(loadfile(CFG.path, "t", {}))
   t = ok and type(t) == "table" and t or {}
+  if t.rev_kind == nil and t.rev_type then t.rev_kind = ({2, 1, 3})[t.rev_type] end
   for _, id in ipairs(CFG.ids) do if t[id] then params:set(id, t[id]) end end
   if t.fx_lockall == 1 then
     params:set("fx_lockall", 1, true)
@@ -2869,6 +2875,7 @@ function init()
   params:set("morph_seed", random(9999))
   params:bang()
   CFG.init()
+  sys.cfg = CFG.save
   font.init()
   FXM.check(util.time())
   refresh_layout()
@@ -2938,7 +2945,7 @@ function init()
     end,
     freeze = function()
       local on = params:get("rev_freeze") == 1
-      if not on and params:get("rev_type") == 2 then return pop_show("fx", "freeze: plate only") end
+      if not on and params:get("rev_kind") == 1 then return pop_show("fx", "freeze: dattorro/bib only") end
       if not on and params:get("reverb_mix") <= -40 then return pop_show("fx", "freeze: reverb is off") end
       toggle("rev_freeze")
       pop_show("fx", "reverb freeze: " .. (on and "OFF" or "ON"))

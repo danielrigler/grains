@@ -17,7 +17,7 @@ Engine_grains : CroneEngine {
     var curStride, reportSlots, trashIndex, curReportK = -1;
     var busMain, busDly, fxMain, fxDelay, fxShimmer, fxTilt, fxDimension;
     var fxEq, fxTape, fxShaper, fxWobble, fxBitcrush, fxWavefold;
-    var fxResonator, fxGlitch, fxHaas, fxRotate, fxRingmod, fxStChorus, fxVibe, fxSpiral, fxGenloss, fxSub, fxSuper, fxOctTap, octBus, octMix, fxReel, fxOtt, fxVerb, fxLevel, fxHalo, fxPrism, spiralBuffer;
+    var fxResonator, fxGlitch, fxHaas, fxRotate, fxRingmod, fxStChorus, fxVibe, fxSpiral, fxGenloss, fxSub, fxSuper, fxOctTap, octBus, octMix, fxReel, fxOtt, fxVerb, fxBib, revMix = 0, revBib = false, fxLevel, fxHalo, fxPrism, spiralBuffer;
     var voiceBus, vfilt, vfg, vfTok, filtKeys, filtSet, vfDef, vfOn, vfPend, loopDef = \grainsloop, lq = 0, lb = 0, vctl, vcBus;
     var wobbleBuffer, glitchBuffer, bufSine;
     var eqLow = 0, eqMid = 0, eqHigh = 0, glRatio = 0, glMix = 1;
@@ -40,6 +40,13 @@ Engine_grains : CroneEngine {
     }
 
     updateGlitch { this.fxRun(fxGlitch, (glRatio > 0) && (glMix > 0), 0.6) }
+
+    revRun {
+        var on = if(revBib, { fxBib }, { fxVerb }), off = if(revBib, { fxVerb }, { fxBib });
+        context.server.sendMsg(15, on.nodeID, \mix, revMix);
+        this.fxRun(on, revMix != 0, 1.5);
+        if(fxLive[off] == true, { this.fxRun(off, false, 1.5) });
+    }
 
     fxRun { arg syn, on, tail = 0;
         var t;
@@ -1174,6 +1181,32 @@ Engine_grains : CroneEngine {
                 ReplaceOut.ar(bus, x + ([wl, wr] * (Lag.kr(mix, 0.05) * 0.71 * (1 - decay.squared.squared).sqrt)));
             }));
 
+            keep.(SynthDef(\grainsbib, {
+                arg bus, dbus, mix = 0, ser = 0.25, decay = 0.9, damp = 0.3, pre = 0.02, mdepth = 0.3, mrate = 0.5, shim = 0.5, flush = 0, frz = 0;
+                var x = In.ar(bus, 2), r = 24000.reciprocal, cd = ControlDur.ir, kill = 1 - flush, fz = Lag.kr(frz, 0.1), nfz = 1 - fz;
+                var g = (decay ** 1.2372 * 1.0493).min(1), gd = (1 - g) * fz + g, g3 = (1 - (g * 0.954)) * fz + (g * 0.954), dm = damp ** 0.738 * nfz;
+                var ap = { arg s, t; AllpassN.ar(s, t * r, t * r, t * r * -9.96578) };
+                var apw = { arg s, t, m; var dt = (t * r) - m; AllpassL.ar(s, t * r, dt, dt * -9.96578) };
+                var m = (SinOsc.kr(mrate * [0.33514, 0.33514, 1.04914, 1.04914], [0.5pi, 0, 0.5pi, 0]) + 1) * Lag.kr((mdepth * 0.0022222 / mrate.max(0.05)).min(0.012), 0.5);
+                var saw = LFSaw.kr(5.859375, [0, -1]), e = cd * 11.71875, sd = (TRand.kr(0.0853542, 0.1706462, saw < (e * 0.5 - 1)) - cd - (saw * 0.0853333)).max(0);
+                var sw = (1 - e - saw.abs).max(0) * ((shim.squared * 3.125 / ((1 - g).max(0) ** 0.25 * -4 + 5)).min(0.85) * nfz / (1 - e - e));
+                var i = LPF.ar(DelayN.ar(x - (In.ar(dbus, 2) * (1 - Lag.kr(ser, 0.05))), 0.25, pre), 10500) * (kill * nfz * 0.125);
+                var il = i[0], ir = i[1], wp = LocalIn.ar(2), t, fb, a1, a2, a3, a4, b1, b2, b3, w;
+                t = ap.(ap.(ap.(ap.(il + ir, 142) + il - ir, 107), 379), 277);
+                b1 = ap.(OnePole.ar(DelayN.ar(wp[1], 2108 * r, 2108 * r - cd), dm) + (ir * 0.5), 2656);
+                b2 = DelayL.ar(b1, 1581 * r, 1581 * r - cd - m[3]);
+                fb = LeakDC.ar(b2 * g3, fz * 0.0315 + 0.968);
+                fb = fb * (Amplitude.ar(fb, 0.018, 8).max(0.25).reciprocal * 0.25);
+                a1 = apw.(t + fb, 672, m[0]);
+                a2 = ap.(a1, 95);
+                a3 = ap.(OnePole.ar(DelayN.ar(wp[0], 2226 * r, 2226 * r - cd), dm) * gd + (il * 0.5), 1800);
+                a4 = DelayL.ar(a3, 1860 * r, 1860 * r - m[2]);
+                b3 = apw.(a4 * gd + t, 908, m[1]);
+                w = [a2 + (DelayL.ar(wp[0], 0.26, sd) * sw).sum, b3 + (DelayL.ar(wp[1], 0.26, sd) * sw).sum].clip2(1.41421);
+                LocalOut.ar(w * (w.squared * -0.1666667 + 1) * kill);
+                ReplaceOut.ar(bus, x + ([a1 + a3 + b2, a2 + a4 + b1] * (Lag.kr(mix, 0.05) * 3.9 * (1 - (g.squared.squared * 0.85)).sqrt)));
+            }));
+
             keep.(SynthDef(\grainstilt, {
                 arg bus, tilt = 0;
                 var sig = In.ar(bus, 2);
@@ -1245,6 +1278,7 @@ Engine_grains : CroneEngine {
         fxHalo = Synth.newPaused(\grainshalo, [\bus, busMain.index, \wbus, busDly.index], context.xg, 'addToTail');
         fxDelay = Synth.newPaused(\grainsdelay, [\bus, busMain.index, \wbus, busDly.index, \mix, 0], context.xg, 'addToTail');
         fxVerb = Synth.newPaused(\grainsverb, [\bus, busMain.index, \dbus, busDly.index], context.xg, 'addToTail');
+        fxBib = Synth.newPaused(\grainsbib, [\bus, busMain.index, \dbus, busDly.index], context.xg, 'addToTail');
         fxMain = Synth.new(\grainsmain, [\bus, busMain.index, \out, context.out_b.index], context.xg, 'addToTail');
 
         reportRate = 30;
@@ -1285,8 +1319,11 @@ Engine_grains : CroneEngine {
             [fxVibe, \vibe_drift, \drift],
             [fxPrism, \prism_tone, \tone, \prism_ring, \ring],
             [fxHalo, \halo_time, \time, \halo_fb, \fb, \halo_depth, \depth, \halo_rate, \rate, \halo_sat, \sat, \halo_tone, \tone, \halo_lowcut, \lowcut],
-            [fxVerb, \rev_series, \ser, \rev_decay, \decay, \rev_damp, \damp, \rev_pre, \pre, \rev_mdepth, \mdepth, \rev_mrate, \mrate, \rev_freeze, \frz]
-        ].do({ arg row; var syn = row[0], id = row[0].nodeID; row.drop(1).pairsDo({ arg cmd, key; this.addCommand(cmd, "f", { arg msg; context.server.sendMsg(15, id, key, msg[1]) }) }) });
+            [[fxVerb, fxBib], \rev_series, \ser, \rev_decay, \decay, \rev_damp, \damp, \rev_pre, \pre, \rev_mdepth, \mdepth, \rev_mrate, \mrate, \rev_freeze, \frz],
+            [fxBib, \rev_shim, \shim]
+        ].do({ arg row; var ids = row[0].asArray.collect({ arg s; s.nodeID }); row.drop(1).pairsDo({ arg cmd, key; this.addCommand(cmd, "f", { arg msg; ids.do({ arg id; context.server.sendMsg(15, id, key, msg[1]) }) }) }) });
+        this.addCommand("rev_mix", "f", { arg msg; revMix = msg[1]; this.revRun });
+        this.addCommand("rev_bib", "i", { arg msg; revBib = msg[1] > 0; this.revRun });
         this.addCommand(\d_wdepth, "f", { arg msg; fxDelay.set(\w_depth, msg[1] / 100); });
         [
             ["d_mix", fxDelay, \mix, 5.1], ["sh_mix", fxShimmer, \mix, 1.6], ["tilt", fxTilt, \tilt, 0.06],
@@ -1295,7 +1332,7 @@ Engine_grains : CroneEngine {
             ["bc_mix", fxBitcrush, \mix, 0.06], ["reso_mix", fxResonator, \mix, 5.1], ["wf_mix", fxWavefold, \mix, 0.06],
             ["ringmod_mix", fxRingmod, \mix, 0.06], ["stchorus_mix", fxStChorus, \mix, 0.06], ["vibe_mix", fxVibe, \mix, 0.06],
             ["spiral_mix", fxSpiral, \mix, 2.8], ["genloss_mix", fxGenloss, \mix, 0.06],
-            ["reel_mix", fxReel, \mix, 0.06], ["ott_mix", fxOtt, \mix, 0.06], ["rev_mix", fxVerb, \mix, 1.5], ["halo_mix", fxHalo, \mix, 2.1], ["prism_mix", fxPrism, \mix, 4.1]
+            ["reel_mix", fxReel, \mix, 0.06], ["ott_mix", fxOtt, \mix, 0.06], ["halo_mix", fxHalo, \mix, 2.1], ["prism_mix", fxPrism, \mix, 4.1]
         ].do({ arg r; var id = r[1].nodeID; this.addCommand(r[0], "f", { arg msg; context.server.sendMsg(15, id, r[2], msg[1]); this.fxRun(r[1], msg[1] != 0, r[3]) }) });
         this.addCommand("sub_mix", "f", { arg msg; this.octSet(0, msg[1]) });
         this.addCommand("super_mix", "f", { arg msg; this.octSet(1, msg[1]) });
@@ -1346,7 +1383,7 @@ Engine_grains : CroneEngine {
         voices.do({ arg row; row.do({ arg x; if(x.notNil, { x.free }) }) });
         [reporter, fxMain, fxDelay, fxShimmer, fxTilt, fxDimension, fxEq, fxTape,
          fxShaper, fxWobble, fxBitcrush, fxWavefold, fxResonator, fxGlitch,
-         fxHaas, fxRotate, fxRingmod, fxStChorus, fxVibe, fxSpiral, fxGenloss, fxSub, fxSuper, fxOctTap, fxReel, fxOtt, fxVerb, fxLevel, fxHalo, fxPrism, vfg, dg].do({ arg x; if(x.notNil, { x.free }); });
+         fxHaas, fxRotate, fxRingmod, fxStChorus, fxVibe, fxSpiral, fxGenloss, fxSub, fxSuper, fxOctTap, fxReel, fxOtt, fxVerb, fxBib, fxLevel, fxHalo, fxPrism, vfg, dg].do({ arg x; if(x.notNil, { x.free }); });
         if(pgv.notNil, { pgv.do({ arg g; if(g.notNil, { g.free }) }) });
         if(pg.notNil, { pg.free });
         (buffers ++ bufR).asSet.do({ arg b; if(b.notNil and: { b !== silent }, { b.free }) });
