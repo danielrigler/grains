@@ -2765,8 +2765,6 @@ function CFG.save()
     t[id] = params:get(id)
     if t[id] ~= CFG.t[id] then diff = true end
   end
-  t.fx_lockall, t.fx_prev = params:get("fx_lockall"), sys.fxprev
-  if t.fx_lockall ~= CFG.t.fx_lockall then diff = true end
   if not diff then return end
   ser(t, o)
   local f = io.open(CFG.path, "w")
@@ -2776,16 +2774,12 @@ end
 function CFG.init()
   for _, p in ipairs(params.params) do
     local id = p.id
-    if id and (id:find("^fxlock_") or (id:find("^lock_") and not id:find("^lock_v%d"))) then CFG.ids[#CFG.ids + 1] = id end
+    if id and id:find("^lock_") and not id:find("^lock_v%d") then CFG.ids[#CFG.ids + 1] = id end
   end
   local ok, t = pcall(loadfile(CFG.path, "t", {}))
   t = ok and type(t) == "table" and t or {}
   if t.rev_kind == nil and t.rev_type then t.rev_kind = ({2, 1, 3})[t.rev_type] end
   for _, id in ipairs(CFG.ids) do if t[id] then params:set(id, t[id]) end end
-  if t.fx_lockall == 1 then
-    params:set("fx_lockall", 1, true)
-    sys.fxprev = type(t.fx_prev) == "table" and t.fx_prev or nil
-  end
   CFG.t = t
 end
 
