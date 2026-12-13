@@ -1,6 +1,6 @@
 # grains
 
-A six-voice granular sample player for [monome norns](https://monome.org/docs/norns/).
+Six-voice granular sample player for [monome norns](https://monome.org/docs/norns/). Each voice runs several layers that drift inside a section you set, always in key. Shape it by hand or let randomize do the work.
 
 <table>
   <tr>
@@ -13,69 +13,43 @@ A six-voice granular sample player for [monome norns](https://monome.org/docs/no
   </tr>
 </table>
 
-Load or record up to six voices. Each voice runs several layers that drift and collide inside the section you set, so a patch keeps moving without ever repeating exactly. Somewhere between a drone, a tape loop and a chord that never quite settles. Shape it by hand or let randomize do the work. A happy accident machine.
-
-Effects include plate reverb, delay, shimmer, chorus, tape, glitch, spiral, sub, wavefolder, bitcrusher, resonator and ring mod. You can morph between two states by hand or with an LFO, and there is a seamless loop recorder.
-
-Everything runs from the norns keys and encoders. A grid is optional.
-
-Still in development, so things might change. :)
-
-## requires
-
-- norns or norns shield
-- grid (optional)
-
 ## install
-
-From maiden:
 
 ```
 ;install https://github.com/danielrigler/grains
 ```
 
-Restart norns after installing or updating.
+Restart norns after installing or updating. Grid is optional.
+
+## start
+
+`K1+K2` loads random files from `dust/audio` (set a folder under `PARAMS > SOURCE`), or hold `K3` to record input.
+`K1+E1` sets Density. At zero you hear nothing.
 
 ## controls
 
-**Start here:** `K1+E1` sets Density, the number of layers spread across the loaded voices. At zero you hear nothing.
-`K1+K2` fills the voices with random files from your audio folder, or set a folder under `PARAMS > SOURCE`.
-
-**Encoders**
-
 | | |
 | --- | --- |
-| `E1` | Master Volume |
-| `E2` / `E3` | Section start / width of the selected voice |
+| `E1` | Master Volume (Morph while morph is on) |
+| `E2` / `E3` | Section start / width of selected voice |
+| `K2` / `K3` | Select voice |
 | `K1+E1` | Density |
-| `K1+E2` | Add/Remove Layers |
-| `K1+E3` | Add/Remove Voices |
-| `K1+K3+E1` | Tuning |
-| `K1+K3+E2` | Energy |
-| `K1+K3+E3` | Pitch Change |
-| `K1+K2+K3+E1` | Scale |
-| `K1+K2+K3+E2` / `E3` | Voice Spread / Layer Spread |
+| `K1+E2` / `E3` | Add/Remove Layers / Voices |
 | `K2+E1` | Shuffle Volumes |
-| `K2+E2` / `K2+E3` | Selected Volume / Other Volumes |
+| `K2+E2` / `E3` | Selected / Other Volumes |
 | `K3+E1` | Shuffle Pitches |
-| `K3+E2` / `K3+E3` | Selected Pitch / Other Pitches |
-| `K1+K2+E1` | Tilt EQ |
-| `K1+K2+E2` / `K1+K2+E3` | HPF / LPF |
+| `K3+E2` / `E3` | Selected / Other Pitches |
+| `K1+K2+E1/E2/E3` | Tilt EQ / HPF / LPF |
+| `K1+K3+E1/E2/E3` | Tuning / Energy / Pitch Change |
+| `K1+K2+K3+E1/E2/E3` | Scale / Voice Spread / Layer Spread |
 | `K2+K3+E1/E2/E3` | Reverb / Delay / Shimmer |
-
-**Keys**
-
-| | |
-| --- | --- |
-| `K2` / `K3` | Select Voice |
 | `K1+K2` | Load Random Audio |
 | `K1+K3` | Randomize |
 | `K2+K3` | Lock Selected Voice |
 | `K1+K2+K3` | Reseed Voices |
-| `K1` hold | Morph Toggle |
-| `K2` hold | Record to Voice |
-| `K3` hold | Record to New Voice |
-| `K1+K2` hold | Freeze Voice |
+| `K1` hold | Morph on/off |
+| `K2` / `K3` hold | Record to Selected / New Voice |
+| `K1+K2` hold | Freeze Selected Voice |
 | `K1+K3` hold | Freeze All |
 | `K2+K3` hold | Undo |
 | `K1+K2+K3` hold | Redo |
@@ -85,33 +59,23 @@ Restart norns after installing or updating.
 | | |
 | --- | --- |
 | rows 1-6 | voices: press to move the section, hold + press to set it |
-| rows 7-8 | up / down per column |
-| columns 1-11 | reverb, delay, shimmer, dimension, chorus, vibe, wobble, crush, spiral, sub, glitch |
+| rows 7-8 | up / down per column, press both to reset |
+| columns 1-11 | reverb, delay, shimmer, dimension, chorus, vibe, wobble, crush, spiral, octaver, glitch |
 | columns 12-16 | region LFO, volume LFO, reseed / randomize, volume, density |
 
-Press both keys of a column to reset it.
-
-## pitch
-
-Pitch is relative to the source audio, so any sound works, not just notes.
-All voices and layers move in steps of the selected **Scale** and stay in key.
-**Voice Spread** sets how far apart the voices are, **Layer Spread** how wide the intervals between layers are.
-
-To keep the original pitch, turn on **Original Pitch** under `PARAMS > VOICES`.
-Choose the *octaves* scale to keep the original note across different octaves.
+Both reverb keys freeze the reverb. Hold a voice row + column 15 for its volume, + column 16 to lock / freeze it.
 
 ## notes
 
-- The more voices you load, the fewer layers each one gets: 14, 10, 6, 5, 4, 4.
-- Long files are sliced. *Slice Length* under `SOURCE` sets how much is taken, from a random position.
-- Recordings and loops are saved to `dust/audio/grains/`.
-- The reverb is a stereo plate inside the engine, so recorded loops include it. To use the norns system reverb instead, set *Type* under `PARAMS > REVERB`.
-- Locked voices are kept when you randomize. While a voice is locked, Randomize keeps the key too.
+- Pitch is relative to the source, so any sound works. *Pitch Amount* under `VOICES` blends from scale movement (FULL) to the original pitch (OFF).
+- The more voices, the fewer layers each gets: 14, 10, 6, 5, 4, 4.
+- Long files are sliced from a random position. *Slice Length* under `SOURCE` shows the real per-voice limit.
+- Reverb *Type* (system / dattorro / bib) is under `REVERB`.
+- Recordings and loops go to `dust/audio/grains/`.
 
 ## credits
 
 - grains by @dddstudio
-- inspired by and based on [Graintopia](https://github.com/schollz/graintopia) by @infinitedigits
-- dattorro reverb adapted from [fx_dverb](https://github.com/sonocircuit/fx_dverb) by @sonocircuit, after Jon Dattorro's design
-- bib reverb adapted from [bib](https://plinkysynth.com/docs/bib-manual) by Alex Evans and Ray Yokell.
+- based on [Graintopia](https://github.com/schollz/graintopia) by @infinitedigits
+- dattorro reverb adapted from [fx_dverb](https://github.com/sonocircuit/fx_dverb) by @sonocircuit, bib reverb adapted from [bib](https://plinkysynth.com/docs/bib-manual) by Alex Evans and Ray Yokell
 - contains code generated by Claude
