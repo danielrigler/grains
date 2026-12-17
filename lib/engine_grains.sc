@@ -15,9 +15,9 @@ Engine_grains : CroneEngine {
     var dying, dyingUntil;
     var stateBus, reporter, reportRate, oState, nornsAddr;
     var curStride, reportSlots, trashIndex, curReportK = -1;
-    var busMain, busDly, fxMain, fxDelay, fxShimmer, fxTilt, fxDimension;
+    var busMain, busDly, dlyBuf, haloBuf, fxMain, fxDelay, fxShimmer, fxTilt, fxDimension;
     var fxEq, fxTape, fxShaper, fxWobble, fxBitcrush, fxWavefold;
-    var fxResonator, fxGlitch, fxHaas, fxRotate, fxRingmod, fxStChorus, fxVibe, fxSpiral, fxGenloss, fxSub, fxSuper, fxOctTap, octBus, octMix, fxReel, fxOtt, fxVerb, fxBib, revMix = 0, revBib = false, fxLevel, fxHalo, fxPrism, spiralBuffer;
+    var fxResonator, fxGlitch, fxHaas, fxRotate, fxRingmod, fxStChorus, fxVibe, fxSpiral, fxGenloss, fxSub, fxSuper, fxOctTap, octBus, octMix, fxReel, fxOtt, fxVerb, fxBib, fxCity, revMix = 0, revSel = 0, fxLevel, fxHalo, fxPrism, spiralBuffer;
     var voiceBus, vfilt, vfg, vfTok, filtKeys, filtSet, vfDef, vfOn, vfPend, loopDef = \grainsloop, lq = 0, lb = 0, vctl, vcBus;
     var wobbleBuffer, glitchBuffer, bufSine;
     var eqLow = 0, eqMid = 0, eqHigh = 0, glRatio = 0, glMix = 1;
@@ -42,10 +42,9 @@ Engine_grains : CroneEngine {
     updateGlitch { this.fxRun(fxGlitch, (glRatio > 0) && (glMix > 0), 0.6) }
 
     revRun {
-        var on = if(revBib, { fxBib }, { fxVerb }), off = if(revBib, { fxVerb }, { fxBib });
-        context.server.sendMsg(15, on.nodeID, \mix, revMix);
-        this.fxRun(on, revMix != 0, 1.5);
-        if(fxLive[off] == true, { this.fxRun(off, false, 1.5) });
+        [fxVerb, fxBib, fxCity].do({ arg s, k;
+            if(k == revSel, { context.server.sendMsg(15, s.nodeID, \mix, revMix); this.fxRun(s, revMix != 0, 1.5) }, { if(fxLive[s] == true, { this.fxRun(s, false, 1.5) }) });
+        });
     }
 
     fxRun { arg syn, on, tail = 0;
@@ -767,6 +766,8 @@ Engine_grains : CroneEngine {
         wobbleBuffer = Buffer.alloc(context.server, context.server.sampleRate.asInteger, 2);
         glitchBuffer = Buffer.alloc(context.server, context.server.sampleRate.asInteger * 10, 2);
         spiralBuffer = Buffer.alloc(context.server, context.server.sampleRate * 3, 2);
+        dlyBuf = Buffer.allocConsecutive(2, context.server, (context.server.sampleRate * 5).asInteger.nextPowerOfTwo, 1);
+        haloBuf = Buffer.allocConsecutive(4, context.server, (context.server.sampleRate * 2.01).asInteger.nextPowerOfTwo, 1);
 
         context.server.sync;
 
@@ -1113,7 +1114,7 @@ Engine_grains : CroneEngine {
             }));
 
             keep.(SynthDef(\grainsdelay, {
-                arg bus, wbus, mix = 0.0, delay = 0.5, ratio = 1, fb_amt = 0.3, dhpf = 20, lpf = 20000, w_rate = 0.0, w_depth = 0.0, stereo = 0.2, duck_amt = 0.0, flush = 0;
+                arg bus, wbus, db, mix = 0.0, delay = 0.5, ratio = 1, fb_amt = 0.3, dhpf = 20, lpf = 20000, w_rate = 0.0, w_depth = 0.0, stereo = 0.2, duck_amt = 0.0, flush = 0;
                 var input, local, fb, delayed, wet, combinedMod, lfo2Rate, lfo3Rate;
                 var baseLFO, drift, wobble, steps, dryAmp, duck;
                 lfo2Rate = w_rate * (1 + LFNoise1.kr(0.13, 0.18));
@@ -1127,7 +1128,7 @@ Engine_grains : CroneEngine {
                 local = LocalIn.ar(2);
                 fb = LPF.ar(HPF.ar(local, dhpf), lpf);
                 fb = (1.35 * (1 - (stereo * 0.35)) * fb_amt * [fb[1], fb[0]]).softclip;
-                delayed = DelayC.ar((input + fb) * (1 - flush), 5, Lag.kr(delay * [1, ratio], 0.7) + combinedMod);
+                delayed = BufDelayC.ar(db + [0, 1], (input + fb) * (1 - flush), (Lag.kr(delay * [1, ratio], 0.7) + combinedMod).min(5));
                 wet = Balance2.ar(delayed[0], delayed[1], (SinOsc.kr(delay.max(0.1).reciprocal * 0.5) + (LFNoise2.kr(0.4) * 0.3)) * (stereo * 0.77));
                 LocalOut.ar(wet);
                 dryAmp = Amplitude.kr(input.sum, 0.005, 0.05);
@@ -1138,16 +1139,16 @@ Engine_grains : CroneEngine {
             }));
 
             keep.(SynthDef(\grainshalo, {
-                arg bus, wbus, mix = 0, time = 0.48, fb = 0.43, depth = 0.46, rate = 0.252, sat = 0.64, tone = 4350, lowcut = 40, flush = 0;
+                arg bus, wbus, hb, mix = 0, time = 0.48, fb = 0.43, depth = 0.46, rate = 0.252, sat = 0.64, tone = 4350, lowcut = 40, flush = 0;
                 var x = In.ar(bus, 2), w = -2pi * SampleDur.ir, k = 1 - flush, fk = fb * k, a = (sat.cubed * 2) + 0.6667, ia = a.reciprocal;
                 var dh = ((((rate * 10).log * 1.364376) - 0.8988).sin.squared * 0.25pi), al = 0.0986 - dh, ar = 0.0986 + dh, hc = (w * lowcut).exp.min(0.99999);
                 var t = Lag.kr(time, 0.5), m = SinOsc.kr(rate, [0.5pi, 0], depth), lp = (w * tone).exp, l = LocalIn.ar(4), c = (x * a).clip2(1), s, d1, d2, wet;
-                var line = { arg v, dt; LeakDC.ar(OnePole.ar(DelayL.ar(v, 2.01, dt), lp), hc) };
+                var line = { arg v, b, dt; LeakDC.ar(OnePole.ar(BufDelayL.ar(b, v, dt), lp), hc) };
                 var ci = (w * 8750 * (0.31143 ** sat)).exp;
                 s = OnePole.ar(OnePole.ar(c * ((c.squared * (ia * -0.33333)) + ia), ci), ci);
                 s = ((OnePole.ar(s, (w * 670).exp) * 0.206) + (s * 0.794)) * k;
-                d1 = line.((l[0..1] * fk) + s, (t * 0.75) + (m * 0.005));
-                d2 = line.((l[2..3] * fk) - s - (d1 * (k * 0.5)), t + ([(m[0] * al.cos) + (m[1] * al.sin), ((m[0] * ar.cos) + (m[1] * ar.sin)) * 0.51] * 0.0075));
+                d1 = line.((l[0..1] * fk) + s, hb + [0, 1], (t * 0.75) + (m * 0.005));
+                d2 = line.((l[2..3] * fk) - s - (d1 * (k * 0.5)), hb + [2, 3], t + ([(m[0] * al.cos) + (m[1] * al.sin), ((m[0] * ar.cos) + (m[1] * ar.sin)) * 0.51] * 0.0075));
                 LocalOut.ar(d1 ++ d2);
                 wet = (d1 + d2) * (Lag.kr(mix, 0.05).squared * 1.45);
                 Out.ar(wbus, wet);
@@ -1205,6 +1206,27 @@ Engine_grains : CroneEngine {
                 w = [a2 + (DelayL.ar(wp[0], 0.26, sd) * sw).sum, b3 + (DelayL.ar(wp[1], 0.26, sd) * sw).sum].clip2(1.41421);
                 LocalOut.ar(w * (w.squared * -0.1666667 + 1) * kill);
                 ReplaceOut.ar(bus, x + ([a1 + a3 + b2, a2 + a4 + b1] * (Lag.kr(mix, 0.05) * 3.9 * (1 - (g.squared.squared * 0.85)).sqrt)));
+            }));
+
+            keep.(SynthDef(\grainscity, {
+                arg bus, dbus, mix = 0, ser = 0.25, decay = 0.9, pre = 0.02, pos = 1, flush = 0, frz = 0;
+                var x = In.ar(bus, 2), r = 24000.reciprocal, kill = 1 - flush, fz = Lag.kr(frz, 0.1), nfz = 1 - fz;
+                var i = DelayN.ar(x - (In.ar(dbus, 2) * (1 - Lag.kr(ser, 0.05))), 0.25, pre) * (kill * nfz);
+                var gb = decay ** 1.314, e = Amplitude.kr(i, 0.01, 0.1);
+                var g = ((Slew.kr((gb + (1 - (1 - e[0].max(e[1]).min(1)).cubed * 0.4228)).min(0.97868), 23, 23) + OnePole.kr(WhiteNoise.kr(0.111), 0.703)) * nfz + (fz * 0.99995)) * kill;
+                var t = IndexL.kr(LocalBuf.newFrom(#[19, 23, 24, 29, 41, 43, 47, 70, 73, 79, 113, 127, 131, 151, 181, 222, 239, 302, 384, 445, 460, 632, 635, 830, 1327, 1449, 1657, 1880, 1903, 2083, 2114, 2178, 2801, 2990, 3309, 3425]), Lag.kr(pos, 0.5) * 27 + #[3, 7, 8, 2, 4, 6, 0, 1, 5]) * r;
+                var er = { arg v, ix; var h; ix.do({ arg k, n; h = DelayL.ar(v, 0.143, t[k]); if(n < 2, { v = MulAdd(h.sum, -2/3, h) }) }); h[0] - (h[1] + h[2] * 2) };
+                var eL = er.(i[0], #[[0, 1, 2], [3, 4, 5], [6, 7, 8]]), eR = er.(i[1], #[[2, 5, 8], [1, 4, 7], [0, 3, 6]]), u = i + ([eL, eR] * 0.5625);
+                var mx = { arg v; MulAdd(v.sum, -1/3, v) }, dl = { arg v, d; DelayN.ar(v, d * r, d * r) };
+                var inj = { arg h, w; var s = h.sum, o = MulAdd(s, -1/3, h[0]), c = MulAdd(s, g * (-1/3), w); [o, MulAdd(h[1..5], g, c) ++ [MulAdd(o + Delay2.ar(o), g * 0.5, w)]] };
+                var q = #[1449, 1657, 2083, 113, 151, 181] * r, v = mx.(DelayN.ar(LocalIn.ar(6), q, q - ControlDur.ir)), hl, hr;
+                #[[830, 2178, 3309, 635, 1880, 3425], [29, 1327, 79, 445, 70, 460], [23, 47, 73, 239, 1495, 2801], [19, 43, 384, 302, 0.5, 24]].do({ arg d; v = mx.(dl.(v, d)) });
+                hr = inj.(dl.(v, #[1903, 41, 2114, 632, 127, 222]), u[0]);
+                v = hr[1];
+                #[[1903, 19, 23, 29, 830, 1449], [41, 43, 47, 1327, 2178, 1657], [2114, 384, 73, 79, 3309, 2083], [632, 302, 239, 445, 635, 113], [127, 131, 2990, 70, 1880, 151]].do({ arg d; v = mx.(dl.(v, d)) });
+                hl = inj.(dl.(v, #[222, 24, 2801, 460, 3425, 181]), u[1]);
+                LocalOut.ar(hl[1]);
+                ReplaceOut.ar(bus, x + (LPF.ar(MulAdd([hl[0], hr[0]], -0.89, [eL, eR] * 0.3516), 7000) * (Lag.kr(mix, 0.05) * (1 - gb.squared).sqrt)));
             }));
 
             keep.(SynthDef(\grainstilt, {
@@ -1275,10 +1297,11 @@ Engine_grains : CroneEngine {
         fxOtt = Synth.newPaused(\grainsott, [\bus, busMain.index], context.xg, 'addToTail');
         fxLevel = Synth.new(\grainslevel, [\bus, busMain.index], context.xg, 'addToTail');
         fxSpiral = Synth.newPaused(\grainsspiral, [\bus, busMain.index, \buf, spiralBuffer], context.xg, 'addToTail');
-        fxHalo = Synth.newPaused(\grainshalo, [\bus, busMain.index, \wbus, busDly.index], context.xg, 'addToTail');
-        fxDelay = Synth.newPaused(\grainsdelay, [\bus, busMain.index, \wbus, busDly.index, \mix, 0], context.xg, 'addToTail');
+        fxHalo = Synth.newPaused(\grainshalo, [\bus, busMain.index, \wbus, busDly.index, \hb, haloBuf[0].bufnum], context.xg, 'addToTail');
+        fxDelay = Synth.newPaused(\grainsdelay, [\bus, busMain.index, \wbus, busDly.index, \db, dlyBuf[0].bufnum, \mix, 0], context.xg, 'addToTail');
         fxVerb = Synth.newPaused(\grainsverb, [\bus, busMain.index, \dbus, busDly.index], context.xg, 'addToTail');
         fxBib = Synth.newPaused(\grainsbib, [\bus, busMain.index, \dbus, busDly.index], context.xg, 'addToTail');
+        fxCity = Synth.newPaused(\grainscity, [\bus, busMain.index, \dbus, busDly.index], context.xg, 'addToTail');
         fxMain = Synth.new(\grainsmain, [\bus, busMain.index, \out, context.out_b.index], context.xg, 'addToTail');
 
         reportRate = 30;
@@ -1319,11 +1342,12 @@ Engine_grains : CroneEngine {
             [fxVibe, \vibe_drift, \drift],
             [fxPrism, \prism_tone, \tone, \prism_ring, \ring],
             [fxHalo, \halo_time, \time, \halo_fb, \fb, \halo_depth, \depth, \halo_rate, \rate, \halo_sat, \sat, \halo_tone, \tone, \halo_lowcut, \lowcut],
-            [[fxVerb, fxBib], \rev_series, \ser, \rev_decay, \decay, \rev_damp, \damp, \rev_pre, \pre, \rev_mdepth, \mdepth, \rev_mrate, \mrate, \rev_freeze, \frz],
-            [fxBib, \rev_shim, \shim]
+            [[fxVerb, fxBib, fxCity], \rev_series, \ser, \rev_decay, \decay, \rev_damp, \damp, \rev_pre, \pre, \rev_mdepth, \mdepth, \rev_mrate, \mrate, \rev_freeze, \frz],
+            [fxBib, \rev_shim, \shim],
+            [fxCity, \rev_pos, \pos]
         ].do({ arg row; var ids = row[0].asArray.collect({ arg s; s.nodeID }); row.drop(1).pairsDo({ arg cmd, key; this.addCommand(cmd, "f", { arg msg; ids.do({ arg id; context.server.sendMsg(15, id, key, msg[1]) }) }) }) });
         this.addCommand("rev_mix", "f", { arg msg; revMix = msg[1]; this.revRun });
-        this.addCommand("rev_bib", "i", { arg msg; revBib = msg[1] > 0; this.revRun });
+        this.addCommand("rev_sel", "i", { arg msg; revSel = msg[1].asInteger.clip(0, 2); this.revRun });
         this.addCommand(\d_wdepth, "f", { arg msg; fxDelay.set(\w_depth, msg[1] / 100); });
         [
             ["d_mix", fxDelay, \mix, 5.1], ["sh_mix", fxShimmer, \mix, 1.6], ["tilt", fxTilt, \tilt, 0.06],
@@ -1383,11 +1407,11 @@ Engine_grains : CroneEngine {
         voices.do({ arg row; row.do({ arg x; if(x.notNil, { x.free }) }) });
         [reporter, fxMain, fxDelay, fxShimmer, fxTilt, fxDimension, fxEq, fxTape,
          fxShaper, fxWobble, fxBitcrush, fxWavefold, fxResonator, fxGlitch,
-         fxHaas, fxRotate, fxRingmod, fxStChorus, fxVibe, fxSpiral, fxGenloss, fxSub, fxSuper, fxOctTap, fxReel, fxOtt, fxVerb, fxBib, fxLevel, fxHalo, fxPrism, vfg, dg].do({ arg x; if(x.notNil, { x.free }); });
+         fxHaas, fxRotate, fxRingmod, fxStChorus, fxVibe, fxSpiral, fxGenloss, fxSub, fxSuper, fxOctTap, fxReel, fxOtt, fxVerb, fxBib, fxCity, fxLevel, fxHalo, fxPrism, vfg, dg].do({ arg x; if(x.notNil, { x.free }); });
         if(pgv.notNil, { pgv.do({ arg g; if(g.notNil, { g.free }) }) });
         if(pg.notNil, { pg.free });
         (buffers ++ bufR).asSet.do({ arg b; if(b.notNil and: { b !== silent }, { b.free }) });
-        [wobbleBuffer, glitchBuffer, spiralBuffer, bufSine].do({ arg b; if(b.notNil, { b.free }) });
+        [wobbleBuffer, glitchBuffer, spiralBuffer, bufSine, dlyBuf, haloBuf].flat.do({ arg b; if(b.notNil, { b.free }) });
         if(silent.notNil, { silent.free });
         if(nullBuf.notNil, { nullBuf.free });
         [voiceBus, vcBus].do({ arg a; if(a.notNil, { a.do({ arg b; if(b.notNil, { b.free }) }) }) });

@@ -1632,7 +1632,7 @@ local function pset_read(fn)
     local s = f:read("a")
     f:close()
     for id, d in pairs({prog = 1, prog_sync = 2, prog_div = 18, prog_time = 8, prog_c1 = 2, prog_c2 = 7, prog_c3 = 5, prog_c4 = 6, prog_chance = 100, rec_lsrc = 1, super_mix = 0, prism_tone = 50,
-      roll_amt = 100, roll_time = 0}) do
+      roll_amt = 100, roll_time = 0, rev_pos = 100}) do
       if not s:find('"' .. id .. '"', 1, true) then params:set(id, d) end
     end
     local o = not s:find('"rev_kind"', 1, true) and s:match('"rev_type":%s*(%d+)')
@@ -1849,11 +1849,11 @@ end
 
 local function rev_route()
   local db, ty = params:get("reverb_mix"), params:get("rev_kind")
-  local sysrev, on, b = ty == 1, db > -40, ty == 3 and 1 or 0
+  local sysrev, on, b = ty == 1, db > -40, max(ty - 2, 0)
   local w = (on and not sysrev) and amp(db) or 0
   if (sysrev or not on or sys.rev_t ~= ty) and params:get("rev_freeze") == 1 then params:set("rev_freeze", 0) end
   sys.rev_t = ty
-  if sys.rev_b ~= b then sys.rev_b = b engine.rev_bib(b) end
+  if sys.rev_b ~= b then sys.rev_b = b engine.rev_sel(b) end
   if sys.rev_w ~= w then sys.rev_w = w engine.rev_mix(w) end
   if sys.rev == nil then return end
   if not (sysrev and on) then return params:set("reverb", 1) end
@@ -2181,8 +2181,8 @@ local function setup_params()
 
   FXM.split = #params.params + 1
 
-  group("reverb", "REVERB", 11)
-  opt("rev_kind", "Type", {"system", "dattorro", "bib"}, 2, function() rev_route() Sync.vis() if sys.cfg then sys.cfg() end end)
+  group("reverb", "REVERB", 12)
+  opt("rev_kind", "Type", {"system", "dattorro", "bib", "cybercity"}, 2, function() rev_route() Sync.vis() if sys.cfg then sys.cfg() end end)
   tap("reverb_mix", "Mix", -40, 18, -40, 0, "dB", rev_route)
   str("reverb_mix", function(p) return fast_db(p:get()) end)
   flag("rev_freeze", "Freeze", function(v)
@@ -2196,6 +2196,7 @@ local function setup_params()
   pct("rev_mdepth", "Mod Depth", 30)
   ctl("rev_mrate", "Mod Rate", 0.05, 5, "exp", 0, 0.5, "Hz", true)
   pct("rev_shim", "Shimmer", 50)
+  pct("rev_pos", "Position", 100)
   ctl("rev_series", "Delay > Reverb", 0, 100, "lin", 1, 25, "%", function(v)
     send("rev_series", v * 0.01)
     params:set("d_series", v, true)
@@ -2939,7 +2940,7 @@ function init()
     end,
     freeze = function()
       local on = params:get("rev_freeze") == 1
-      if not on and params:get("rev_kind") == 1 then return pop_show("fx", "freeze: dattorro/bib only") end
+      if not on and params:get("rev_kind") == 1 then return pop_show("fx", "freeze: not on system") end
       if not on and params:get("reverb_mix") <= -40 then return pop_show("fx", "freeze: reverb is off") end
       toggle("rev_freeze")
       pop_show("fx", "reverb freeze: " .. (on and "OFF" or "ON"))

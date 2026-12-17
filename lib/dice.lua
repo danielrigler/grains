@@ -77,7 +77,7 @@ D.FX = {
 
 D.FX_SET = {
   reverb = {{"rev_decay", 2, 6, exp = true}, {"rev_damp", 20, 45}, {"rev_pre", 0, 60}, {"rev_mdepth", 10, 60},
-    {"rev_mrate", 0.2, 1.5, exp = true}, {"rev_series", 0, 60}, {"rev_shim", 0, 70}},
+    {"rev_mrate", 0.2, 1.5, exp = true}, {"rev_series", 0, 60}, {"rev_shim", 0, 70}, {"rev_pos", 20, 100}},
   delay = {{"d_ratio", pick = {4, 5, 6, 6, 6, 7, 8}}},
   halo = {{"halo_time", 0.3, 0.7, exp = true}, {"halo_fb", 25, 60}, {"halo_depth", 20, 70}, {"halo_rate", 0.15, 1.2, exp = true},
     {"halo_sat", 30, 85}, {"halo_tone", 2500, 6500, exp = true}, {"halo_lowcut", 20, 120}},
