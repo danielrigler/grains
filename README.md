@@ -19,7 +19,9 @@ Six-voice granular sample player for [monome norns](https://monome.org/docs/norn
 ;install https://github.com/danielrigler/grains
 ```
 
-Restart norns after installing or updating. Grid is optional.
+Restart norns. On first launch grains installs its engine plugin, which is included, so no download is needed: press `K3`, then `K3` again to restart.
+
+Grid is optional.
 
 ## start
 
@@ -71,7 +73,24 @@ Both reverb keys freeze the reverb. Hold a voice row + column 15 for its volume,
 - The more voices, the fewer layers each gets: 14, 10, 6, 5, 4, 4.
 - Long files are sliced from a random position. *Slice Length* under `SOURCE` shows the real per-voice limit.
 - Reverb *Type* (system / dattorro / bib / cybercity) is under `REVERB`. cybercity grows its tail with louder input; *Position* moves you from close to the far seats.
+- The LPF, HPF and tilt EQ can each sit before or after the sound-shaping effects (bitcrush to multiband, including shimmer): see `FILTER > Position` and `EQ > Tilt Position` (both default to before). After still means before spiral, halo, delay and reverb, so tails ring out when you close the filter. Bass, mid and treble always come before the effects.
+- With the filter after the effects there is one filter for the whole mix. Voices that *Voice Variance* makes darker stay darker, and locked voices keep their own filter settings.
+- The bib reverb's `Shimmer` works both ways: positive values bloom an octave up, negative values an octave down, and 0 is off.
 - Recordings and loops go to `dust/audio/grains/`.
+
+## structure
+
+- `grains.lua`: startup, screen loop, engine messages
+- `lib/core.lua`: shared state, values queued for the engine
+- `lib/params.lua`, `fxmenu.lua`: all parameters, active effects on top of the menu
+- `lib/control.lua`, `keys.lua`, `gridui.lua`: encoders, key combos, grid
+- `lib/voices.lua`: layers, sections, pitch and level per voice
+- `lib/source.lua`, `rec.lua`: loading, recording, live input, loops
+- `lib/view.lua`, `icons.lua`: screen, redraws only the voices that changed
+- `lib/roll.lua`, `dice.lua`, `morph.lua`, `sync.lua`, `prog.lua`: randomize, morph, LFOs, chord progressions
+- `lib/store.lua`, `undo.lua`: presets, settings, undo
+- `lib/engine_grains.sc`: loads samples and passes values to the plugin
+- `lib/plugin/`: the DSP, one UGen in C++ (`layers.h` for voices and live input, `effects.h` for the effects). The key lists in `engine_grains.sc` are the source of `keys.h`, so run `./build.sh` after changing them or any C++ file. It needs the SuperCollider plugin headers and the `aarch64` and `armhf` cross compilers.
 
 ## credits
 

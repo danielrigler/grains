@@ -1,3 +1,4 @@
+local T = grains
 local S = {}
 
 local floor, abs, min, max, cos, exp, log, pi = math.floor, math.abs, math.min, math.max, math.cos, math.exp, math.log, math.pi
@@ -20,12 +21,7 @@ end
 local function beats(i) return DIV[i] and DIV[i][1] or 1 end
 local function label(i) return DIV[i] and DIV[i][2] or "?" end
 
-local clk = rawget(_G, "clock")
-local gbs, gb = clk and clk.get_beat_sec, clk and clk.get_beats
-if gbs and not pcall(gbs) then gbs = nil end
-if gb and not pcall(gb) then gb = nil end
-local function beat_sec() local v = gbs and gbs() return type(v) == "number" and v > 0 and v or 0.5 end
-local function beats_now() local v = gb and gb() return type(v) == "number" and v or 0 end
+local beat_sec, beats_now = clock.get_beat_sec, clock.get_beats
 
 local function fmt(id, sf)
   return function()
@@ -49,10 +45,7 @@ local function tsync(p, hi, lo)
   function o.synced() return pv(sync) == 2 end
   function o.refresh()
     o.on = o.synced()
-    local v = o.on and t() or pv(time)
-    if o.sent and abs(o.sent - v) < 1e-6 then return end
-    o.sent = v
-    engine[time](v)
+    T.eng(time, o.on and t() or pv(time))
   end
   function o.fmt() return label(pv(div)) .. "  " .. S.ms(t()) end
   return o
@@ -336,7 +329,7 @@ function S.vis()
   local cu = pg == PP.prog.count
   vis(pg > 1, "prog_sync") vis(pg > 1 and pc, "prog_div") vis(pg > 1 and not pc, "prog_time") vis(cu, "prog_c1", "prog_c2", "prog_c3", "prog_c4")
   vis(pg > 1, "prog_chance")
-  if _menu and type(_menu.rebuild_params) == "function" then _menu.rebuild_params() end
+  T.rebuild()
 end
 
 local last_t, last_bs = nil, nil

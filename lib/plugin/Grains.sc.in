@@ -1,0 +1,4 @@
+GrainsCore : MultiOutUGen {
+	*ar { |in, bus, mem| ^this.multiNew('audio', in[0], in[1], bus, mem) }
+	init { |... x| inputs = x; ^this.initOutputs(4, rate) }
+}

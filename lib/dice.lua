@@ -179,8 +179,10 @@ local function value(s)
   return rnd(s[2], s[3])
 end
 
+local ORDER = {"reverb", "delay", "halo", "shimmer", "prism", "tape", "chorus", "bitcrush", "wavefold", "reso", "ringmod", "spiral", "sub", "glitch", "eq", "tone", "dimension"}
 function D.fx_settings(set, locked)
-  for g, specs in pairs(D.FX_SET) do
+  for _, g in ipairs(ORDER) do
+    local specs = D.FX_SET[g]
     if not locked(g) then
       if type(specs) == "function" then specs(function(id, v) set(id, v, g) end) else for _, s in ipairs(specs) do set(s[1], value(s)) end end
     end

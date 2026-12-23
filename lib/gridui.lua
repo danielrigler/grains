@@ -22,13 +22,10 @@ local scan, sweep, sweep_on, backlog, resend, modv = 0, 0, false, true, nil, nil
 local rep_d, rep_t, rep_k, rep_v, pre
 local tn = 0
 
-local function toga_path()
-  local d = norns and norns.state and norns.state.data
-  return d and d .. "toga_clients"
-end
+local PATH = norns.state.data .. "toga_clients"
 
 local function toga_save()
-  local f = toga_path() and io.open(toga_path(), "w")
+  local f = io.open(PATH, "w")
   if not f then return end
   local n = #g.dest
   for k = math.max(n - 3, 1), n do f:write(tostring(g.dest[k][1]), " ", tostring(g.dest[k][2]), "\n") end
@@ -36,7 +33,7 @@ local function toga_save()
 end
 
 local function toga_restore()
-  local f = toga_path() and io.open(toga_path(), "r")
+  local f = io.open(PATH, "r")
   if not f then return end
   local dest = g.dest
   for line in f:lines() do
@@ -259,7 +256,7 @@ function G.init(c)
   g.key, resend, core.add = key, g.update_led, resize
   resize()
   if g.dest then
-    if util.make_dir and norns.state.data then util.make_dir(norns.state.data) end
+    util.make_dir(norns.state.data)
     toga_restore()
   end
 end

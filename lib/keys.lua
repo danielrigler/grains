@@ -5,7 +5,7 @@ local combos, longpress, steps, acc = {}, 1, {}, {}
 local gesture, fired, due = nil, false, nil
 local floor, abs = math.floor, math.abs
 
-local function gid()
+function K.held()
   local s = K.state
   return IDS[(s[1] and 1 or 0) + (s[2] and 2 or 0) + (s[3] and 4 or 0)]
 end
@@ -30,7 +30,7 @@ function K.mark() fired, due = true, nil end
 function K.press(n)
   K.state[n] = true
   for id in pairs(steps) do acc[id] = 0 end
-  gesture, fired = gid(), false
+  gesture, fired = K.held(), false
   local c = combos[gesture]
   due = c and c.long and (util.time() + longpress) or nil
 end
@@ -41,7 +41,7 @@ function K.release(n)
     local c = combos[gesture]
     if c and c.short then c.short() end
   end
-  gesture = gid()
+  gesture = K.held()
   fired = true
   if gesture == "" then gesture = nil end
 end
