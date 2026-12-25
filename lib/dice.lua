@@ -95,7 +95,7 @@ D.FX_SET = {
   chorus = {{"vibe_drift", 20, 80}},
   bitcrush = {{"bc_mod", chance = 25, on = 2, off = 1}, {"bc_rate", 2000, 24000, exp = true}, {"bc_bits", 6, 16}},
   wavefold = {{"wf_drive", 30, 90}, {"wf_sym", 0, 50}},
-  reso = {{"reso_decay", 0.3, 3, exp = true}, {"reso_root", pick = {28, 35, 40, 47, 52}}, {"reso_voicing", 1, 9, int = true}},
+  reso = {{"reso_type", 1, 2, int = true}, {"reso_decay", 0.3, 3, exp = true}, {"reso_root", pick = {28, 35, 40, 47, 52}}, {"reso_voicing", 1, 9, int = true}},
   ringmod = {{"ringmod_rate", 5, 1500, exp = true}, {"ringmod_sweep", 0, 60}},
   spiral = {{"spiral_div", 3, 7, int = true}, {"spiral_feedback", 20, 70}, {"spiral_rise", -100, 100},
     {"spiral_glide", 0, 40}, {"spiral_span", 20, 80}, {"spiral_tone", 30, 80}, {"spiral_spin", 20, 80}},

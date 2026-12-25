@@ -225,7 +225,7 @@ The norns input monitor is off while grains is running.
 
 Active effects move to the top of `PARAMS`, followed by `Clear All`. All effects are off at `Mix` 0 and then use no CPU.
 
-**Order:** voices (with LPF and HPF) > resonate > EQ > tilt > wavefold > ringmod > shaper drive > drive > fuzz > bitcrush > glitch > wavesets > tape > octaver > spectral > remap > shimmer > prism > chorus > multiband > haas > spiral > halo > delay > reverb > rotation > width.
+**Order:** voices (with LPF and HPF) > bitcrush > resonate > EQ > tilt > wavefold > ringmod > shaper drive > drive > fuzz > glitch > wavesets > tape > octaver > spectral > remap > shimmer > prism > chorus > multiband > haas > spiral > halo > delay > reverb > rotation > width.
 
 `FILTER > Position` and `EQ > Tilt Position` can move the filter and the tilt EQ after multiband. That is still before spiral, halo, delay and reverb, so tails ring out when you close the filter.
 
@@ -247,7 +247,7 @@ Active effects move to the top of `PARAMS`, followed by `Clear All`. All effects
 
 - **SHIMMER:** pitch-shifted echoes, two octaves down to two up (`Pitch Shift`). `HPF` sets what gets shifted, `LPF` how bright it is, `Variance` detunes at random, `Delay` and `Feedback` stretch it. `Mix Mod` lets the amount wander.
 - **PRISM:** clean, in-tune highs one octave, an octave and a fifth, and two octaves above the sound. `Tone` sets how high it starts, `Color` goes from round to glassy, `Crisp` adds bite to attacks, `Motion` lets the layers drift, `Ring` is the tail. Bright sounds get less of it.
-- **OCTAVER:** `Up` and `Down` add an octave, `Detune` widens it.
+- **OCTAVER:** `Up` and `Down` add an exact octave, also to chords. `Detune` widens it.
 
 ### distortion
 
@@ -273,13 +273,13 @@ Active effects move to the top of `PARAMS`, followed by `Clear All`. All effects
 - **REMAP:** moves the partials of the sound to new pitches. `Stretch` sets how: 100 % is normal, above that a string turns into a bell and then a gong, below that the partials squeeze together until everything is one note at 0 %, and -100 % is a mirror where high becomes low. `Center` is the note everything mirrors or stretches around. Attacks come through first, then slide to their new pitch. Best on pads, strings, piano and voices; low, dense chords can get muddy. Adds about 0.1 s of latency.
   - A mirror turns major into minor. To stay in key, set `Center` to the second note of a major key (D for C major), or halfway between the two thirds (`D#3/E3` for C major) to get C minor.
 - **GLITCH:** catches short pieces and stutters them. `Glitch` is how often, `Min Length` / `Max Length` and `Max Stutters` set the pieces, `Reverse Chance`, `Pitch Chance`, `Gate` and `Decay` shape them.
-- **RESONATE:** five tuned resonators. `Root` and `Voicing` set the chord, `Decay` how long it rings. It follows tuning and progressions, and with voicing `scale` also the scale.
+- **RESONATE:** five tuned resonators. `Type` makes them pure `sines`, or `strings` with full overtones that ring along with the sound. `Root` and `Voicing` set the chord, `Decay` how long it rings. It follows tuning and progressions, and with voicing `scale` also the scale.
 
 ### tone and stereo
 
 - **FILTER:** `LPF`, `Resonance`, `HPF`. Before the effects each voice has its own filter, varied by `Voice Variance`. After them there is one for the whole mix, but darker and locked voices keep theirs.
 - **EQ:** `Bass`, `Mid`, `Treble` and `Tilt`.
-- **CHORUS:** `Dimension` is wide and subtle, `Stereo Chorus` classic, `Vibe` a slow, drifting detune with `Vibe Drift` as its speed.
+- **CHORUS:** `Dimension` is wide and subtle, `Stereo Chorus` classic, `Vibe` a slow, drifting detune. `Vibe Drift` sets its speed and appears once `Vibe` is on.
 - **STEREO:** `Width`, `Haas Effect` (right side slightly late), `Binaural Pan` (natural panning for headphones), `Rotation` (turns the stereo field).
 
 ## presets
@@ -305,7 +305,7 @@ If you hear crackles, lower `Density` or turn off effects. Spectral, prism, rema
 - `lib/store.lua`, `undo.lua`: presets, settings, undo
 - `lib/installer.lua`: plugin install and updates
 - `lib/engine_grains.sc`: loads samples and passes values to the plugin
-- `lib/plugin/`: the DSP, one UGen in C++ (`layers.h` for voices and live input, `effects.h` for the effects, `transform.h` for Wavesets and Spectral, `remap.h` for Remap, `dirt.h` for Drive and Fuzz, `spiral.h` for Spiral). The key lists in `engine_grains.sc` are the source of `keys.h`, so run `./build.sh` after changing them or any C++ file. It needs the SuperCollider plugin headers and the `aarch64` and `armhf` cross compilers.
+- `lib/plugin/`: the DSP, one UGen in C++ (`layers.h` for voices and live input, `effects.h` for the effects, `transform.h` for Wavesets and Spectral, `remap.h` for Remap, `tuned.h` for the octaver and strings, `dirt.h` for Drive and Fuzz, `spiral.h` for Spiral). The key lists in `engine_grains.sc` are the source of `keys.h`, so run `./build.sh` after changing them or any C++ file. It needs the SuperCollider plugin headers and the `aarch64` and `armhf` cross compilers.
 
 ## credits
 

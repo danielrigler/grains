@@ -7,7 +7,7 @@ Engine_grains : CroneEngine {
 			pm, plag, rateSlew, revprob, panwidth, ampfloor, mrate, prate, cutoff, res, hpf, vamp, vampLag];
 		gk = #[report_rate, binaural, master, m_width, haas, rspeed,
 			bc_mix, bc_mod, bc_rate, bc_bits,
-			reso_mix, reso_decay, reso_f1, reso_f2, reso_f3, reso_f4, reso_f5,
+			reso_mix, reso_type, reso_decay, reso_f1, reso_f2, reso_f3, reso_f4, reso_f5,
 			eq_low, eq_mid, eq_high, tilt, tilt_pos, filter_pos, f_cut, f_res, f_hpf,
 			wf_mix, wf_drive, wf_sym, ringmod_mix, ringmod_rate, ringmod_sweep, shaper_mix,
 			dr_mix, dr_drive, dr_tone, dr_style, fz_mix, fz_gain, fz_bias, fz_sub, fz_up, fz_tone,

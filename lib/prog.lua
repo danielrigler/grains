@@ -39,7 +39,7 @@ end
 function M.glide(on) f0 = on and freq[5] and {table.unpack(freq, 1, 5)} or nil end
 function M.gliding() return f0 ~= nil end
 
-local SPIRAL = {{0.5, "oct down", -12}, {2 / 3, "5th down", -7}, {0.75, "4th down", -5}, {1, "unison", 0}, {4 / 3, "4th up", 5}, {1.5, "5th up", 7}, {2, "oct up", 12}}
+local SPIRAL = {{0.5, "oct down", -12}, {2 / 3, "5th down", 7}, {0.75, "4th down", -5}, {1, "unison", 0}, {4 / 3, "4th up", 5}, {1.5, "5th up", 7}, {2, "oct up", 12}}
 function M.spiral()
   local k, sc = floor((params:get("spiral_rise") + 100) * 0.03 + 0.5) + 1, params:get("scale")
   while not Scale.has(SPIRAL[k][3], sc) do k = k + (k > 4 and -1 or 1) end

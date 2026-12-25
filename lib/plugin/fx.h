@@ -80,7 +80,8 @@ struct Fx {
     Cut cut;
 
     struct Crush { Lag rate; Noise1 nr, nm; float cnt, mp; f2 last; Svf lp; } cr;
-    struct Reso { float f[5], dc, k[5]; f4 p[2], q[2], u[2], v[2], x[2], y[2]; } re;
+    struct Reso { float f[5], dc, k[5]; f4 p[2], q[2], u[2], v[2], x[2], y[2]; int type; } re;
+    Strings wire;
     struct Eq { Lag l[3]; Sweep s[3]; Dc d; } eq_;
     struct Fold { Dc d; } fo;
     struct Ring { float p[2]; Osc sw[2]; } ri;
@@ -96,7 +97,10 @@ struct Fx {
     struct Reel { Pole p; } rl;
     struct Wob { Osc o1, o2; Noise2 n; Ramp d; float x; } wo;
     struct Loss { Osc a, b; Ramp m; float n; Pole h, l; } lo;
-    struct Oct { Osc o[2]; float p[2]; Pole lp; Ramp t; } oc[2];
+    struct Oct { Osc o; float z; Ramp t, d[2]; Lag w; } oc[2];
+    Octave<8, 12, 0> down;
+    Octave<4, 14, 1> up;
+    Octave<2, 8, 2> top;
     struct Shim { Svf hp, lp; Shift s[2]; Noise1 nm; Osc o[2]; Ramp d[2]; float mp; f2 fb[NB]; } sh;
     struct Prism { Svf hp, air, lo, hi; f2 last, el, eh, ga[3], gb[3]; uint32_t a[3], b[3], on; int left[3]; float w[3], dw[3], fa, sl, pk, z[4], y[4]; Lag lt, lc; LagUD en, li; Osc o[4], v[3]; Ramp g[3], r, l; } pr;
     struct Rot { float p; Ramp c, s; } ro;
@@ -118,7 +122,7 @@ struct Fx {
     f2 glS[24064];
     Line2<256> taL;
     Line2<4096> loL;
-    Line<8192> ocL;
+    Line<1024> ocL[2];
     Line<131072> shL[2];
     Line2<65536> shD;
     Line2<16384> prL;
@@ -127,6 +131,7 @@ struct Fx {
     Line<1024> stL, diL;
     Line2<512> viL;
     Line<1024> reL;
+    Strings::Wire wires[Strings::S];
     Line<1024> haL;
     Line2<131072> spL;
     Line2<131072> hA, hB;
@@ -157,6 +162,9 @@ struct Fx {
         rng.s = 0x2545F491u ^ (uint32_t)(size_t)this;
         sx.setup(sxM, rng);
         rm.setup(k.sr);
+        down.setup(k.sr);
+        up.setup(k.sr);
+        top.setup(k.sr);
     }
 
     float mixmod(Noise1& m, float on) { return on > 0 ? m.to(.25f, rng, k) * .5f + .5f : 1.f; }
@@ -205,7 +213,7 @@ struct Fx {
         case F_STCH: SPAN(stL, stL);
         case F_DIM: SPAN(diL, diL);
         case F_VIBE: SPAN(viL, viL);
-        case F_RESO: SPAN(reL, reL);
+        case F_RESO: SPAN(reL, wires[Strings::S - 1]);
         case F_HAAS: SPAN(haL, haL);
         case F_SPIRAL: SPAN(spL, spL);
         case F_HALO: SPAN(hA, hB);
@@ -221,7 +229,7 @@ struct Fx {
     void small(int id) {
         switch (id) {
         case F_CRUSH: zero(cr); break;
-        case F_RESO: zero(re); break;
+        case F_RESO: zero(re); zero(wire); break;
         case F_EQ: zero(eq_); break;
         case F_FOLD: zero(fo); break;
         case F_DRIVE: zero(dr); break;
@@ -234,8 +242,8 @@ struct Fx {
         case F_REEL: zero(rl); break;
         case F_WOB: zero(wo); break;
         case F_LOSSG: zero(lo); break;
-        case F_SUB: zero(oc[0]); break;
-        case F_SUPER: zero(oc[1]); break;
+        case F_SUB: zero(oc[0]); zero(ocL[0]); down.fresh(); break;
+        case F_SUPER: zero(oc[1]); zero(ocL[1]); up.fresh(); top.fresh(); break;
         case F_SHIM: zero(sh); break;
         case F_PRISM: zero(pr); break;
         case F_STCH: zero(sc); break;
