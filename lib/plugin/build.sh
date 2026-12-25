@@ -3,7 +3,8 @@ cd "$(dirname "$0")" || exit 1
 SC=${SC:-/usr/include/SuperCollider}
 k() { tr -d '\n\t ' < ../engine_grains.sc | sed "s/.*$1=#\[\([^]]*\)\].*/\1,N/" | tr ',' '\n' | sed "s/^/$2_/;s/\$/,/;s/^$2_N,\$/N$2/"; }
 { echo "#pragma once"; echo "enum {"; k vk V; echo "};"; echo "enum {"; k gk G; echo "};"; } > keys.h
-F="-std=c++17 -O3 -ffast-math -fno-finite-math-only -fno-math-errno -fno-exceptions -fno-rtti -fvisibility=hidden -fno-stack-protector -U_FORTIFY_SOURCE -shared -fPIC -s -I$SC/plugin_interface -I$SC/common"
+M=$(sed -n 's/.* mem = \([0-9]*\),.*/-DMEM=\1/p' ../engine_grains.sc)
+F="$M -std=c++17 -O3 -ffast-math -fno-finite-math-only -fno-math-errno -fno-exceptions -fno-rtti -fvisibility=hidden -fno-stack-protector -U_FORTIFY_SOURCE -shared -fPIC -s -I$SC/plugin_interface -I$SC/common"
 b() { mkdir -p "$1"; "$2" $F $3 Grains.cpp -o "$1/Grains.so.in" -nodefaultlibs -lm -lc -lgcc && echo "$1 ok"; }
 case "${1:-all}" in
   x86_64|all) b x86_64 g++ "-msse3 -mno-mmx" ;;

@@ -226,6 +226,13 @@ void Fx::spectral(f2* x) {
     eqp(F_SPEC, x, w);
 }
 
+void Fx::remap(f2* x) {
+    if (!open(F_REMAP, G[G_remap_mix], .12f)) return;
+    f2 w[NB] __attribute__((aligned(16)));
+    rm.run(rmM, sxM.f, sxM.win, t, x, w, {G[G_remap_stretch], 8.7813597f + (G[G_remap_center] - 69.f) / 12.f}, n);
+    eqp(F_REMAP, x, w);
+}
+
 void Fx::tape(f2* x) {
     if (!open(F_TAPE, G[G_tape_mix] * play, .005f)) return;
     float p[9];
@@ -1111,7 +1118,7 @@ void Fx::next(f2* x) {
     const bool late = G[G_tilt_pos] > 0;
     if (tl[0].to(late ? 0 : G[G_tilt], k)) tl[0].run(x, n);
     fold(x); ring(x); shape(x); drive(x); fuzz(x); crush(x); glitch(x); waves(x); deck(x, 0); octaver(x);
-    spectral(x); shimmer(x); prism(x); chorus(x); vibe(x); dimension(x); ott(x);
+    spectral(x); remap(x); shimmer(x); prism(x); chorus(x); vibe(x); dimension(x); ott(x);
     if (tl[1].to(late ? G[G_tilt] : 0, k)) tl[1].run(x, n);
     const bool f = G[G_filter_pos] > 0;
     cut.run(x, n, f ? G[G_f_cut] : 2e4f, G[G_f_res], f ? G[G_f_hpf] : 20, k);

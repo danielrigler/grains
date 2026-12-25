@@ -81,6 +81,20 @@ INL f4 tanh4(f4 x) {
     return x * (135135.f + z * (17325.f + z * (378.f + z))) / (135135.f + z * (62370.f + z * (3150.f + z * 28.f)));
 }
 
+INL f4 log2v(f4 x) {
+    const i4 i = (i4)x;
+    const f4 e = __builtin_convertvector((i >> 23) - 127, f4), m = (f4)((i & 0x7fffff) | 0x3f800000) - 1.f;
+    return e + m * (1.4423296f + m * (-.7174148f + m * (.4577428f + m * (-.2770143f + m * (.1201487f - m * .0258012f)))));
+}
+
+INL f4 exp2v(f4 x) {
+    const f4 lo = {-126, -126, -126, -126};
+    x = vmax(x, lo);
+    const i4 i = __builtin_convertvector(x + 256.f, i4) - 256;
+    const f4 f = x - __builtin_convertvector(i, f4);
+    return (f4)((i + 127) << 23) * (1.f + f * (.6931472f + f * (.2402265f + f * (.0555041f + f * (.0096181f + f * .0013334f + f * f * .000155f)))));
+}
+
 struct Rnd {
     uint32_t s;
     float u() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (s >> 8) * 5.9604645e-8f; }

@@ -71,7 +71,7 @@ local function save_preset(fn)
 end
 
 local FILL = {prog = 1, prog_sync = 2, prog_div = 18, prog_time = 8, prog_c1 = 2, prog_c2 = 7, prog_c3 = 5, prog_c4 = 6, prog_chance = 100, rec_lsrc = 1, super_mix = 0, prism_tone = 50, prism_color = 50, prism_crisp = 40, prism_motion = 30,
-  ws_mix = 0, ws_size = 45, ws_repeat = 6, ws_shuffle = 30, ws_flip = 25, ws_pitch = 35, ws_skip = 0, ws_melt = 30, ws_grit = 20, spec_mix = 0, spec_blur = 50, spec_thin = 40, spec_scatter = 30,
+  ws_mix = 0, ws_size = 45, ws_repeat = 6, ws_shuffle = 30, ws_flip = 25, ws_pitch = 35, ws_skip = 0, ws_melt = 30, ws_grit = 20, spec_mix = 0, spec_blur = 50, spec_thin = 40, spec_scatter = 30, remap_mix = 0, remap_stretch = -100, remap_center = 62,
   dr_mix = 0, dr_drive = 60, dr_tone = 65, dr_style = 40, fz_mix = 0, fz_gain = 60, fz_bias = 30, fz_sub = 0, fz_up = 0, fz_tone = 50, spiral_spin = 40,
   roll_amt = 100, roll_time = 0, rev_pos = 100, rev_size = 100, tp_in = 8, tp_tilt = 60, tp_shape = 60, tp_flut = 60, tp_speed = 40, tp_bias = 57, tp_bump = 66, tp_freq = 60, tp_out = -4, filter_pos = 1, tilt_pos = 1, tape_pos = 1}
 local KIND = {2, 1, 3}

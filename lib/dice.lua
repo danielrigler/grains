@@ -73,7 +73,7 @@ D.FX = {
   {"sub_mix", "sub", 10, 10, 40, 0}, {"super_mix", "sub", 6, 10, 35, 0}, {"shaper_mix", "tape", 8, 5, 40, 0}, {"genloss_mix", "tape", 8, 10, 50, 0},
   {"gl_ratio", "glitch", 8, 10, 45, 0}, {"bc_mix", "bitcrush", 6, 5, 35, 0}, {"wf_mix", "wavefold", 6, 5, 35, 0},
   {"ringmod_mix", "ringmod", 5, 5, 30, 0},
-  {"ws_mix", "ws", 9, 20, 60, 0}, {"spec_mix", "spec", 9, 25, 70, 0},
+  {"ws_mix", "ws", 9, 20, 60, 0}, {"spec_mix", "spec", 9, 25, 70, 0}, {"remap_mix", "remap", 7, 25, 70, 0},
   {"dr_mix", "drive", 9, 15, 60, 0}, {"fz_mix", "fuzz", 6, 10, 45, 0}
 }
 
@@ -87,6 +87,7 @@ D.FX_SET = {
   prism = {{"prism_tone", 20, 90}, {"prism_color", 0, 100}, {"prism_crisp", 10, 80}, {"prism_motion", 10, 80}, {"prism_ring", 0.2, 2.5, exp = true}},
   ws = {{"ws_size", 5, 90}, {"ws_repeat", 2, 12, int = true}, {"ws_shuffle", 0, 80}, {"ws_flip", 0, 70}, {"ws_pitch", 0, 70}, {"ws_skip", 0, 25}, {"ws_melt", 0, 90}, {"ws_grit", 0, 70}},
   spec = {{"spec_blur", 10, 85}, {"spec_thin", 0, 85}, {"spec_scatter", 0, 90}},
+  remap = {{"remap_stretch", pick = {-100, -100, -100, -100, 75, 115, 130, 150}}, {"remap_center", 50, 72, int = true}},
   drive = {{"dr_drive", 15, 90}, {"dr_tone", 30, 90}, {"dr_style", 0, 100}},
   fuzz = {{"fz_gain", 20, 90}, {"fz_bias", 0, 85}, {"fz_sub", 0, 60}, {"fz_up", 0, 60}, {"fz_tone", 15, 85}},
   tape = {{"wobble_amp", 5, 50}, {"wobble_rpm", 30, 60}, {"flutter_amp", 10, 60}, {"flutter_freq", 3, 12, exp = true},
@@ -185,7 +186,7 @@ local function value(s)
   return rnd(s[2], s[3])
 end
 
-local ORDER = {"reverb", "delay", "halo", "shimmer", "prism", "tape", "chorus", "bitcrush", "wavefold", "reso", "ringmod", "spiral", "sub", "glitch", "ws", "spec", "drive", "fuzz", "eq", "tone", "dimension"}
+local ORDER = {"reverb", "delay", "halo", "shimmer", "prism", "tape", "chorus", "bitcrush", "wavefold", "reso", "ringmod", "spiral", "sub", "glitch", "ws", "spec", "remap", "drive", "fuzz", "eq", "tone", "dimension"}
 function D.fx_settings(set, locked)
   for _, g in ipairs(ORDER) do
     local specs = D.FX_SET[g]

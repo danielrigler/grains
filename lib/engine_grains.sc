@@ -1,5 +1,5 @@
 Engine_grains : CroneEngine {
-	classvar <vk, <gk, srcHash = 0, nv = 6, nl = 14, cols = 128, mem = 3538944, memMax = 50331648, dir = "/home/we/dust/audio/grains/";
+	classvar <vk, <gk, srcHash = 0, nv = 6, nl = 14, cols = 128, mem = 3670016, memMax = 50331648, dir = "/home/we/dust/audio/grains/";
 	var s, lua, bus, vb, wb, gb, hb, memBuf, tap, core, ix, bufs, tok, want, cur, busy, live = -1, liveGen = 0, rec, rx, stale;
 
 	*initClass {
@@ -13,7 +13,7 @@ Engine_grains : CroneEngine {
 			dr_mix, dr_drive, dr_tone, dr_style, fz_mix, fz_gain, fz_bias, fz_sub, fz_up, fz_tone,
 			gl_ratio, gl_mix, gl_min, gl_max, gl_stutters, gl_rev, gl_pitch, gl_gate, gl_decay, gl_r1, gl_r2, gl_r3, gl_r4,
 			ws_mix, ws_size, ws_repeat, ws_shuffle, ws_flip, ws_pitch, ws_skip, ws_melt, ws_grit,
-			spec_mix, spec_blur, spec_thin, spec_scatter, spec_freeze,
+			spec_mix, spec_blur, spec_thin, spec_scatter, spec_freeze, remap_mix, remap_stretch, remap_center,
 			tape_mix, tp_in, tp_tilt, tp_shape, tp_flut, tp_speed, tp_bias, tp_bump, tp_freq, tp_out, reel_mix, wobble_mix, wobble_amp, wobble_rpm, flutter_amp, flutter_freq, flutter_var, genloss_mix, tape_pos,
 			sub_mix, super_mix, sub_detune,
 			sh_mix, sh_mod, sh_oct, sh_pitchv, sh_lowpass, sh_hipass, sh_fbdelay, sh_fb,

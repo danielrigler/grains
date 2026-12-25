@@ -427,6 +427,17 @@ function M.setup()
   params:set_save("spec_freeze", false)
   lock("spec")
 
+  group("remap", "REMAP", 4)
+  pct("remap_mix", "Mix", 0)
+  ctl("remap_stretch", "Stretch", -200, 200, "lin", 1, -100, "%", 0.01)
+  str("remap_stretch", function(v) return ({[-100] = "mirror", [0] = "one note", [100] = "normal"})[floor(v + 0.5)] or fmt("%d %%", floor(v + 0.5)) end)
+  ctl("remap_center", "Center", 36, 84, "lin", 0.5, 62, "", true)
+  str("remap_center", function(v)
+    local note, a = MusicUtil.note_num_to_name, floor(v + 0.25)
+    return v - a < 0.25 and note(a, true) or note(a, true) .. "/" .. note(a + 1, true)
+  end)
+  lock("remap")
+
   group("glitch", "GLITCH", 10)
   pct("gl_ratio", "Glitch", 0, function(v) eng("gl_ratio", (v * 0.01) ^ 2) end)
   pct("gl_mix", "Mix", 100)
@@ -439,7 +450,7 @@ function M.setup()
   pct("gl_decay", "Decay", 0)
   lock("glitch")
   Menu.close(split)
-  for _, id in ipairs({"d_mix", "halo_mix", "prism_mix", "ws_mix", "spec_mix", "sh_mix", "dr_mix", "fz_mix", "reel_mix", "shaper_mix", "wobble_mix", "genloss_mix", "dimension_mix", "stchorus_mix", "vibe_mix", "bc_mix", "wf_mix", "reso_mix", "ringmod_mix", "spiral_mix", "sub_mix", "super_mix", "ott_mix", "gl_ratio", "gl_mix"}) do
+  for _, id in ipairs({"d_mix", "halo_mix", "prism_mix", "ws_mix", "spec_mix", "remap_mix", "sh_mix", "dr_mix", "fz_mix", "reel_mix", "shaper_mix", "wobble_mix", "genloss_mix", "dimension_mix", "stchorus_mix", "vibe_mix", "bc_mix", "wf_mix", "reso_mix", "ringmod_mix", "spiral_mix", "sub_mix", "super_mix", "ott_mix", "gl_ratio", "gl_mix"}) do
     local p = params:lookup_param(id)
     local s = p.string
     p.string = function(q) return q:get() <= 0 and "OFF" or s(q) end

@@ -30,6 +30,8 @@ static void GrainsCore_next(GrainsCore* unit, int N) {
     EACH { p[j] = x[j][0] + mon[j][0]; q[j] = x[j][1] + mon[j][1]; }
 }
 
+static_assert(sizeof(Core) + 64 <= MEM * 4, "raise mem in engine_grains.sc");
+
 static void GrainsCore_Ctor(GrainsCore* unit) {
     World* w = unit->mWorld;
     const int b = (int)IN0(3);
