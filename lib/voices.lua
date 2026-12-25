@@ -73,11 +73,17 @@ function M.hold_locked()
   end
 end
 
+local function anchor(v)
+  local w = v.hi - v.lo
+  v.off, v.wide = (v.rlo + v.rhi - v.lo - v.hi) * 0.5, w > 1e-4 and (v.rhi - v.rlo) / w or 1
+end
+
 function M.freezes()
   local all, any = params:get("freeze_all") == 1, false
   for i = 1, NV do
     local f, v = all or params:get("freeze" .. i) == 1, V[i]
     if f and v.p2 then v.pit:bake(v.p2, le or 0) v.p2 = nil end
+    if f and not v.frz and v.rlo then anchor(v) end
     v.frz, any = f, any or f
   end
   T.frozen = any
@@ -391,13 +397,15 @@ function M.trim(i)
     params:set(p.bwidth, w)
   end
   v.lo, v.hi = a / 100, (a + w) / 100
-  local held = v.frz and v.rlo
-  local hand = held and not (T.dicing or Morph.busy())
-  if hand then
-    v.pit:carry(v.rlo * SPAN, v.rhi * SPAN, v.lo * SPAN, v.hi * SPAN)
-    v.rlo, v.rhi, v.lw = v.lo, v.hi, {}
+  local x, y = v.lo, v.hi
+  if v.frz and v.rlo then
+    local n = min((y - x) * v.wide, 1)
+    x = clamp((x + y - n) * 0.5 + v.off, 0, 1 - n)
+    y = x + n
+    v.pit:carry(v.rlo * SPAN, v.rhi * SPAN, x * SPAN, y * SPAN)
+    v.rlo, v.rhi, v.lw = x, y, {}
   end
-  if T.glide <= 0 and (hand or not held) then v.b0, v.b1 = v.lo, v.hi end
+  if T.glide <= 0 then v.b0, v.b1 = x, y end
   T.dirty, trimming = true, false
 end
 
@@ -409,7 +417,7 @@ function M.grab(i)
   v.rg, trimming = 0, true
   params:set(PID[i].bstart, a * 100)
   params:set(PID[i].bwidth, (b - a) * 100)
-  v.lo, v.hi, trimming = a, b, false
+  v.lo, v.hi, v.off, v.wide, trimming = a, b, 0, 1, false
   if T.glide <= 0 then v.b0, v.b1 = a, b end
   T.dirty = true
 end
@@ -644,7 +652,7 @@ function M.restore(vs)
     v.lck = params:get("lock_v" .. i) == 1
     v.ovr, v.pin = v.lck and s.o or nil, v.lck and s.pin or nil
     for _, f in ipairs(SEEDS) do v.seed[f], v.seedT[f] = sd[f], sd[f] end
-    if v.frz and s.r then v.rlo, v.rhi, v.vd = s.r[1], s.r[2], s.r[3] end
+    if v.frz and s.r then v.rlo, v.rhi, v.vd = s.r[1], s.r[2], s.r[3] anchor(v) end
     if p.n * 3 == #s.p then
       p:load(s.p)
       snap_windows(i, v.file)

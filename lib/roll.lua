@@ -8,6 +8,8 @@ T.roll = M
 
 local PITCH = {tuning = true, scale = true, spread = true}
 for k = 1, 5 do PITCH[MD[k]] = true end
+local EDGE = {}
+for i = 1, NV do EDGE[PID[i].bstart], EDGE[PID[i].bwidth] = true, true end
 local ids, val, grp, n = {}, {}, {}, 0
 local tw
 
@@ -56,7 +58,7 @@ local PARTS = {
   {"shape", function()
     local c = Dice.fresh(Dice.SHAPE)
     for i = 1, NV do
-      if not V[i].lck then
+      if not (V[i].lck or V[i].frz) then
         local cc = random() < 0.35 and Dice.pick(Dice.SHAPE) or c
         local a, w = rnd(cc.start[1], cc.start[2]), rnd(cc.width[1], cc.width[2])
         if a + w > 1 then a = max(0, 1 - w) end
@@ -247,7 +249,7 @@ function M.step(now)
     local q = c[k]
     local p, vi, h, on = q[1], q[6], q[7], false
     local y = h == 1 and min(x * 2, 1) or h == 2 and max(x * 2 - 1, 0) or h == 3 and (x >= 0.5 and 1 or 0) or h == 4 and 1 or x
-    if vi and V[vi].lck then
+    if vi and (V[vi].lck or V[vi].frz and EDGE[p.id]) then
     elseif q[8] then
       if p:get() == q[4] then
         on = y < 1

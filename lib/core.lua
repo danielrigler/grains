@@ -60,7 +60,7 @@ function T.flush()
 end
 
 function T.voice()
-  local v = {at = 0, tries = 0, nl = 0, act = 0, lg = 0, b0 = 0, b1 = 1, lo = 0, hi = 1, rg = 1, pb = 0, pd = 0, pst = 0, pitchf = 0,
+  local v = {at = 0, tries = 0, nl = 0, act = 0, lg = 0, b0 = 0, b1 = 1, lo = 0, hi = 1, rg = 1, off = 0, wide = 1, pb = 0, pd = 0, pst = 0, pitchf = 0,
     lt = {}, dg = {0, 0, 0, 0, 0}, pos = {}, pc = {}, ls = {}, le = {}, lc = {}, ts = {}, te = {}, lw = {}, seed = {}, seedT = {}, pit = T.pit.new((T.cap > 0 and T.cap or T.CAPS[1]) * 2)}
   for L = 1, T.NL do v.pos[L], v.ls[L], v.le[L], v.ts[L], v.te[L] = 0, 0, 1, 0, 1 end
   for _, f in ipairs(T.SEEDS) do

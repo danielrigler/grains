@@ -84,7 +84,7 @@ Pitch is relative to the source, so any sound works.
 | `K1+K2+K3` hold | Redo |
 
 - **Lock** protects a voice from loading and randomizing. When you randomize, it keeps its own tuning, filter and motion settings.
-- **Freeze** stops the drift, so the voice keeps looping where it is. You can still move and resize its section by hand, and the layers move along with it. On a live voice it also stops the recording.
+- **Freeze** stops the drift, so the voice keeps looping where it is. You can still move and resize its section by hand or with morph, and the layers move along with it. Randomize leaves the section alone. On a live voice it also stops the recording.
 
 ## grid
 
