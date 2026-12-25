@@ -74,6 +74,8 @@ local function record(k)
   if cpos ~= M.pos then hold_here() end
 end
 
+function M.busy() return applying end
+
 function M.hold(f)
   local prev = applying
   applying = true

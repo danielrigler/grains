@@ -7,6 +7,7 @@ local floor, abs, random, min, max = math.floor, math.abs, math.random, math.min
 local LPF_OFF, DB_FLOOR, REF, RATE_OFF, K = T.LPF_OFF, T.DB_FLOOR, T.LEVEL_REF, T.RATE_OFF, T.GLIDE_K
 local XF_EASE, TOUCH = 0.49, 1.5
 local M = {}
+local lm, le
 
 M.VP = {
   {"revprob", "reverse", function(v) return v * 0.01 * T.amt end},
@@ -75,8 +76,9 @@ end
 function M.freezes()
   local all, any = params:get("freeze_all") == 1, false
   for i = 1, NV do
-    local f = all or params:get("freeze" .. i) == 1
-    V[i].frz, any = f, any or f
+    local f, v = all or params:get("freeze" .. i) == 1, V[i]
+    if f and v.p2 then v.pit:bake(v.p2, le or 0) v.p2 = nil end
+    v.frz, any = f, any or f
   end
   T.frozen = any
   T.live.freeze()
@@ -389,17 +391,27 @@ function M.trim(i)
     params:set(p.bwidth, w)
   end
   v.lo, v.hi = a / 100, (a + w) / 100
-  if T.glide <= 0 then v.b0, v.b1 = v.lo, v.hi end
+  local held = v.frz and v.rlo
+  local hand = held and not (T.dicing or Morph.busy())
+  if hand then
+    v.pit:carry(v.rlo * SPAN, v.rhi * SPAN, v.lo * SPAN, v.hi * SPAN)
+    v.rlo, v.rhi, v.lw = v.lo, v.hi, {}
+  end
+  if T.glide <= 0 and (hand or not held) then v.b0, v.b1 = v.lo, v.hi end
   T.dirty, trimming = true, false
 end
 
 function M.grab(i)
   local v = V[i]
   v.rt = util.time()
-  if not Sync.ron or v.frz or not v.rlo or v.rg < 0.001 then return end
-  v.rg = 0
-  params:set(PID[i].bstart, v.rlo * 100)
-  params:set(PID[i].bwidth, (v.rhi - v.rlo) * 100)
+  if not v.rlo or not v.frz and (not Sync.ron or v.rg < 0.001) then return end
+  local a, b = v.rlo, v.rhi
+  v.rg, trimming = 0, true
+  params:set(PID[i].bstart, a * 100)
+  params:set(PID[i].bwidth, (b - a) * 100)
+  v.lo, v.hi, trimming = a, b, false
+  if T.glide <= 0 then v.b0, v.b1 = a, b end
+  T.dirty = true
 end
 
 local win, wn, wbuf = nil, 0, {}
@@ -449,7 +461,6 @@ local function snap_windows(i, send)
 end
 
 local sk = 0
-local lm, le
 function M.slide_in(v)
   local d = random(4)
   v.xx = d == 1 and -View.CW or d == 2 and View.CW or 0

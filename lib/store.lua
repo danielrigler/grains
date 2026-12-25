@@ -96,7 +96,7 @@ local function load_preset(fn)
 end
 
 local ids = {}
-local SKIP = {source = true, src_norm = true, rev_freeze = true, spec_freeze = true, morph = true, density = true, quality = true, rev_kind = true, d_series = true, binaural = true}
+local SKIP = {source = true, src_norm = true, rev_freeze = true, spec_freeze = true, morph = true, density = true, rev_kind = true, d_series = true, binaural = true}
 
 local function capture()
   local t = get()
@@ -115,7 +115,7 @@ local function restore(t)
 end
 
 local PATH = norns.state.data .. "settings"
-local KEEP = {"auto_update", "rec_gain", "rec_max", "rec_norm", "rec_src", "rec_mon", "bounce_len", "bounce_xf", "rec_lnorm", "rec_mode", "rec_llen", "rec_lpre", "rec_lmon", "rec_lsrc", "source", "chunk", "src_norm", "quality", "rev_kind", "binaural",
+local KEEP = {"auto_update", "rec_gain", "rec_max", "rec_norm", "rec_src", "rec_mon", "bounce_len", "bounce_xf", "rec_lnorm", "rec_mode", "rec_llen", "rec_lpre", "rec_lmon", "rec_lsrc", "source", "chunk", "src_norm", "rev_kind", "binaural",
   "lock_tune", "lock_motion", "lock_space", "lock_shape", "lock_voice", "lock_fx"}
 local kept
 

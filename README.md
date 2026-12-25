@@ -84,7 +84,7 @@ Pitch is relative to the source, so any sound works.
 | `K1+K2+K3` hold | Redo |
 
 - **Lock** protects a voice from loading and randomizing. When you randomize, it keeps its own tuning, filter and motion settings.
-- **Freeze** stops the drift, so the voice keeps looping where it is. On a live voice it also stops the recording.
+- **Freeze** stops the drift, so the voice keeps looping where it is. You can still move and resize its section by hand, and the layers move along with it. On a live voice it also stops the recording.
 
 ## grid
 
@@ -153,7 +153,6 @@ Memory is shared by all voices. With six voices each one can hold about 1:27 in 
 | `Pan Width` | How wide layers move in stereo |
 | `Level Floor` | How far layers fade as they swell: 0 % fades to silence, 100 % keeps them steady |
 | `Freeze All` | Stops all drift |
-| `Interpolation` | `linear (eco)` saves CPU |
 
 **Chord progressions:** `Progression` moves all voices through a set of chords, a random walk, or your own four steps (`custom`, then `Prog Step 1-4`). `Prog Time Base` and `Prog Every` set the pace in bars or seconds, `Prog Chance` how likely each change is. The chords follow the scale.
 
@@ -282,11 +281,11 @@ Active effects move to the top of `PARAMS`, followed by `Clear All`. All effects
 
 Use the norns `PSET` menu. A preset stores all settings, the samples with their slices, layer positions, locks and both morph states. Save a live loop with `Save Live!` first, otherwise it is not part of the preset.
 
-Recording settings, folder, slice length, normalize, interpolation, reverb type, binaural pan and the `hold` settings are remembered between sessions without a preset.
+Recording settings, folder, slice length, normalize, reverb type, binaural pan and the `hold` settings are remembered between sessions without a preset.
 
 ## performance
 
-If you hear crackles, lower `Density`, set `Interpolation` to `linear (eco)`, or turn off effects. Spectral, prism, the cybercity reverb and tape sim need the most.
+If you hear crackles, lower `Density` or turn off effects. Spectral, prism, the cybercity reverb and tape sim need the most.
 
 ## structure
 

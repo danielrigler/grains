@@ -10,21 +10,15 @@ template <int CH> INL f4 quad(const float* s) {
     return CH == 1 ? ld(s) : even(ld(s), ld(s + 4));
 }
 
-template <int CH, bool CUB> static void read(const float* s, float f0, float r, float* o, int n) {
+template <int CH> static void read(const float* s, float f0, float r, float* o, int n) {
     f4 p = f0 + r * (f4){0, 1, 2, 3};
     const float r4 = 4.f * r;
     EACH4 {
         const i4 i = __builtin_convertvector(p, i4);
         const f4 x = p - __builtin_convertvector(i, f4);
-        if (CUB) {
-            const f4 a = quad<CH>(s + CH * i[0]), b = quad<CH>(s + CH * i[1]), c = quad<CH>(s + CH * i[2]), d = quad<CH>(s + CH * i[3]);
-            const f4 u = zlo(a, c), v = zlo(b, d), w = zhi(a, c), z = zhi(b, d);
-            st(o + j, cubic(x, zlo(u, v), zhi(u, v), zlo(w, z), zhi(w, z)));
-        } else {
-            const float *a = s + CH * (i[0] + 1), *b = s + CH * (i[1] + 1), *c = s + CH * (i[2] + 1), *d = s + CH * (i[3] + 1);
-            const f4 y = CH == 1 ? two(ld2(a), ld2(b)) : even(ld(a), ld(b)), z = CH == 1 ? two(ld2(c), ld2(d)) : even(ld(c), ld(d)), u = even(y, z);
-            st(o + j, u + x * (odd(y, z) - u));
-        }
+        const f4 a = quad<CH>(s + CH * i[0]), b = quad<CH>(s + CH * i[1]), c = quad<CH>(s + CH * i[2]), d = quad<CH>(s + CH * i[3]);
+        const f4 u = zlo(a, c), v = zlo(b, d), w = zhi(a, c), z = zhi(b, d);
+        st(o + j, cubic(x, zlo(u, v), zhi(u, v), zlo(w, z), zhi(w, z)));
         p += r4;
     }
 }
@@ -177,7 +171,7 @@ struct Layers {
     }
     void unlive() { re.v = -1; }
 
-    void render(Layer& l, const SndBuf* b, double p, float r, bool cub, float* o, int n) const {
+    void render(Layer& l, const SndBuf* b, double p, float r, float* o, int n) const {
         const int F = b->frames, ch = b->channels, c = ch > 1 ? l.ly & 1 : 0;
         const double q = p + (double)r * (n - 1), lo = r < 0 ? q : p, hi = r < 0 ? p : q;
         const int base = (int)lo - 1;
@@ -185,8 +179,8 @@ struct Layers {
             const float* s = b->data + (size_t)base * ch + c;
             const float f0 = (float)(p - (base + 1));
             if (r == (int)r && f0 == (int)f0) hop(s + ((int)f0 + 1) * ch, (int)r * ch, o, n);
-            else if (ch == 1) cub ? read<1, true>(s, f0, r, o, n) : read<1, false>(s, f0, r, o, n);
-            else cub ? read<2, true>(s, f0, r, o, n) : read<2, false>(s, f0, r, o, n);
+            else if (ch == 1) read<1>(s, f0, r, o, n);
+            else read<2>(s, f0, r, o, n);
             return;
         }
         EACH {
@@ -195,11 +189,11 @@ struct Layers {
             const int i1 = sc_min((int)x, F - 1), i0 = i1 ? i1 - 1 : F - 1, i2 = i1 + 1 < F ? i1 + 1 : 0, i3 = i2 + 1 < F ? i2 + 1 : 0;
             const float* s = b->data + c;
             const float f = (float)(x - i1);
-            o[j] = cub ? cubic(f, s[(size_t)i0 * ch], s[(size_t)i1 * ch], s[(size_t)i2 * ch], s[(size_t)i3 * ch]) : s[(size_t)i1 * ch] + f * (s[(size_t)i2 * ch] - s[(size_t)i1 * ch]);
+            o[j] = cubic(f, s[(size_t)i0 * ch], s[(size_t)i1 * ch], s[(size_t)i2 * ch], s[(size_t)i3 * ch]);
         }
     }
 
-    void run(World* w, int id, const float* C, const float* W, const float* H, float* pos, bool cub, int n) {
+    void run(World* w, int id, const float* C, const float* W, const float* H, float* pos, int n) {
         Layer& l = pool[id];
         const SndBuf* b = buf(w, l.buf);
         const int v = l.v;
@@ -264,7 +258,7 @@ struct Layers {
             for (int h = 0; h < 2; ++h) {
                 if (!(h ? h1 : h0)) continue;
                 float* q = h && both ? z : y;
-                render(l, b, l.pos[h], r, cub, q, n);
+                render(l, b, l.pos[h], r, q, n);
                 if (seam) {
                     float d = fabsf((float)l.pos[h] - hd);
                     d = lesser(d, F - d);
@@ -352,7 +346,6 @@ struct Layers {
     }
 
     void next(World* w, f2* x, const float* C, const float* W, const float* G, const float* H, float* pos, int n) {
-        const bool cub = G[G_quality] <= 0;
         bm.to(G[G_binaural] > 0 ? 1 : 0, .05f, k);
         if (G[G_binaural] <= 0 && bm.b < 1e-4f) bm.b = 0; else if (bm.b > .9999f) bm.b = 1;
         for (int v = 0; v < VN; ++v) {
@@ -364,7 +357,7 @@ struct Layers {
             o.out.b = o.amp.to(P(C, V_vamp, v), P(C, V_vampLag, v), k) * ng;
         }
         if (pos) memset(pos, 0, VN * stride * 4);
-        for (int i = 0; i < POOL; ++i) if (use[i]) run(w, i, C, W, H, pos, cub, n);
+        for (int i = 0; i < POOL; ++i) if (use[i]) run(w, i, C, W, H, pos, n);
         for (int v = 0; v < VN; ++v) {
             Vox& o = vo[v];
             if (!o.hot) { if (o.cut.ml.b != 0 || o.cut.mh.b != 0) memset((void*)&o.cut, 0, sizeof o.cut); continue; }

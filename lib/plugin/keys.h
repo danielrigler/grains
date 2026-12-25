@@ -36,7 +36,6 @@ V_vampLag,
 NV};
 enum {
 G_report_rate,
-G_quality,
 G_binaural,
 G_master,
 G_m_width,

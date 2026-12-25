@@ -5,7 +5,7 @@ Engine_grains : CroneEngine {
 	*initClass {
 		vk = #[weight1, weight2, weight3, weight4, weight5, lrate1, lrate2, lrate3, lrate4, lrate5, lamp1, lamp2, lamp3, lamp4, lamp5, pq1, pq2, pq3, pq4, pq5,
 			pm, plag, rateSlew, revprob, panwidth, ampfloor, mrate, prate, cutoff, res, hpf, vamp, vampLag];
-		gk = #[report_rate, quality, binaural, master, m_width, haas, rspeed,
+		gk = #[report_rate, binaural, master, m_width, haas, rspeed,
 			bc_mix, bc_mod, bc_rate, bc_bits,
 			reso_mix, reso_decay, reso_f1, reso_f2, reso_f3, reso_f4, reso_f5,
 			eq_low, eq_mid, eq_high, tilt, tilt_pos, filter_pos, f_cut, f_res, f_hpf,

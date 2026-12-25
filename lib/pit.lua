@@ -39,14 +39,26 @@ function P:resize(n, lo, hi)
   trim(self, n)
 end
 
+local function fit(lo, hi)
+  if hi - lo >= 4 then return lo, hi, hi - lo end
+  if lo > SPAN - 4 then lo = SPAN - 4 end
+  return lo, lo + 4, 4
+end
+
+function P:carry(a, b, lo, hi)
+  local pos, from, to = self.pos, nil, nil
+  a, b, from = fit(a, b)
+  lo, hi, to = fit(lo, hi)
+  for i = 1, self.n do
+    local p = lo + (pos[i] - a) * to / from
+    pos[i] = p < lo and lo or p > hi and hi or p
+  end
+end
+
 function P:update(lo, hi, rate)
   local pos, vel, mass, kk, ord, n = self.pos, self.vel, self.mass, self.k, self.ord, self.n
-  local span = hi - lo
-  if span < 4 then
-    hi = lo + 4
-    if hi > SPAN then hi, lo = SPAN, SPAN - 4 end
-    span = 4
-  end
+  local span
+  lo, hi, span = fit(lo, hi)
   if not rate or rate <= 0 then
     for i = 1, n do
       local p = pos[i]

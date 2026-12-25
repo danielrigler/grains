@@ -116,7 +116,7 @@ function M.setup()
   trig("do_fx_clear", "Clear All", function() Undo.mark() Morph.gesture(Icons.clear) Menu.refresh() end)
   params:add_separator(" ")
 
-  group("main", "VOICES", 25)
+  group("main", "VOICES", 24)
   ctl("level", "Level", FLOOR, T.LEVEL_MAX, "lin", 0.5, -20, "dB", function(v) eng("master", v <= FLOOR + 0.5 and 0 or amp(v - T.LEVEL_REF)) end)
   num("density", "Density", 0, NV * T.NL, 0, nil, function(v)
     if not T.busy then T.frac = T.dens.max > 0 and clamp(v / T.dens.max, 0, 1) or 0 end
@@ -142,7 +142,6 @@ function M.setup()
   ctl("panwidth", "Pan Width", 0, 100, "lin", 1, 90, "%")
   ctl("ampfloor", "Level Floor", 0, 100, "lin", 1, 25, "%")
   flag("freeze_all", "Freeze All", Voices.freezes)
-  switch("quality", "Interpolation", {"cubic", "linear (eco)"})
   local function prog() Prog.reset(true) Sync.vis() end
   opt("prog", "Progression", Prog.names, 1, prog)
   opt("prog_sync", "Prog Time Base", TB, 2, prog)
