@@ -1,6 +1,6 @@
 # grains
 
-Six-voice granular sample player for [monome norns](https://monome.org/docs/norns/). Each voice runs several layers that drift inside a section you set, always in key. Shape it by hand or let randomize do the work.
+Six-voice granular sample player for [monome norns](https://monome.org/docs/norns/). Each voice runs several layers that drift inside a section of a sample, always in key. Shape it by hand, let randomize do the work, or morph between two states.
 
 <table>
   <tr>
@@ -13,79 +13,280 @@ Six-voice granular sample player for [monome norns](https://monome.org/docs/norn
   </tr>
 </table>
 
+- up to 6 voices and 24 layers, from files, recordings or live input
+- 17 scales, chord progressions, volume, region and pitch LFOs
+- more than 20 effects, including five reverbs
+- randomize with locks, amount and glide time, undo and redo
+- morphing between two complete states, by hand or by LFO
+- loop recording and resampling back into a voice
+- optional grid
+
+**Contents:** [install](#install) · [quick start](#quick-start) · [how it works](#how-it-works) · [controls](#controls) · [grid](#grid) · [screen](#screen) · [samples](#samples) · [voices](#voices) · [LFOs](#lfos) · [randomize](#randomize) · [morph](#morph) · [recording](#recording) · [effects](#effects) · [presets](#presets) · [performance](#performance) · [structure](#structure)
+
 ## install
 
 ```
 ;install https://github.com/danielrigler/grains
 ```
 
-Restart norns. On first launch grains installs its engine plugin, which is included, so no download is needed: press `K3`, then `K3` again to restart.
+Enter this in maiden, then restart norns. On first launch grains installs its engine plugin, which is included, so no download is needed: press `K3`, then `K3` again to restart. The same screen appears after an update that changes the plugin.
 
-Grid is optional.
+To update, use `PARAMS > OTHER > Check for Updates`. `Auto Update Check` looks for updates at every start.
 
-## start
+## quick start
 
-`K1+K2` loads random files from `dust/audio` (set a folder under `PARAMS > SOURCE`), or hold `K3` to record input.
-`K1+E1` sets Density. At zero you hear nothing.
+1. Press `K1+K2` to load four random files from `dust/audio`.
+2. Turn `K1+E1` up to add layers. At zero you hear nothing.
+3. Press `K1+K3` to randomize until you like it, or hold `K2+K3` to undo.
+4. Select a voice with `K2` / `K3` and move its section with `E2` / `E3`.
+5. Add effects with `K2+K3` + `E1` / `E2` / `E3`, or in `PARAMS`.
+
+To start from your own sound instead, hold `K3` to record.
+
+## how it works
+
+A **voice** is one sample. It has a section (start and width), a volume and a pitch. A **layer** is one playhead in that voice: it loops a small range that slowly drifts inside the section, and now and then it jumps to another note of the scale, turns around, pans or fades. **Density** is the total number of layers, dealt out over all voices.
+
+| voices | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| layers per voice, at most | 14 | 10 | 6 | 5 | 4 | 4 |
+
+Pitch is relative to the source, so any sound works.
 
 ## controls
 
+*Hold* means one second.
+
 | | |
 | --- | --- |
-| `E1` | Master Volume (Morph while morph is on) |
-| `E2` / `E3` | Section start / width of selected voice |
+| `E1` | Master volume (Morph while morph is on) |
+| `E2` / `E3` | Section start / width of the selected voice |
 | `K2` / `K3` | Select voice |
 | `K1+E1` | Density |
-| `K1+E2` / `E3` | Add/Remove Layers / Voices |
-| `K2+E1` | Shuffle Volumes |
-| `K2+E2` / `E3` | Selected / Other Volumes |
-| `K3+E1` | Shuffle Pitches |
-| `K3+E2` / `E3` | Selected / Other Pitches |
-| `K1+K2+E1/E2/E3` | Tilt EQ / HPF / LPF |
-| `K1+K3+E1/E2/E3` | Tuning / Energy / Pitch Change |
-| `K1+K2+K3+E1/E2/E3` | Scale / Voice Spread / Layer Spread |
-| `K2+K3+E1/E2/E3` | Reverb / Delay / Shimmer |
-| `K1+K2` | Load Random Audio |
+| `K1+E2` / `E3` | Add or remove layers of the selected voice / voices |
+| `K2+E1` | Shuffle volumes (turn back to return) |
+| `K2+E2` / `E3` | Volume of the selected voice / all others |
+| `K3+E1` | Shuffle pitches (turn back to return) |
+| `K3+E2` / `E3` | Pitch of the selected voice / all others |
+| `K1+K2+E1` / `E2` / `E3` | Tilt EQ / HPF / LPF |
+| `K1+K3+E1` / `E2` / `E3` | Tuning / Energy / Pitch Change |
+| `K1+K2+K3+E1` / `E2` / `E3` | Scale / Voice Spread / Layer Spread |
+| `K2+K3+E1` / `E2` / `E3` | Reverb / Delay / Shimmer |
+| `K1+K2` | Load random audio |
 | `K1+K3` | Randomize |
-| `K2+K3` | Lock Selected Voice |
-| `K1+K2+K3` | Reseed Voices |
-| `K1` hold | Morph on/off |
-| `K2` / `K3` hold | Record to Selected / New Voice |
-| `K1+K2` hold | Freeze Selected Voice |
-| `K1+K3` hold | Freeze All |
+| `K2+K3` | Lock the selected voice |
+| `K1+K2+K3` | Reseed voices |
+| `K1` hold | Morph on / off |
+| `K2` / `K3` hold | Record to the selected / a new voice |
+| `K1+K2` hold | Freeze the selected voice |
+| `K1+K3` hold | Freeze all |
 | `K2+K3` hold | Undo |
 | `K1+K2+K3` hold | Redo |
 
-**Grid**
+- **Lock** protects a voice from loading and randomizing. When you randomize, it keeps its own tuning, filter and motion settings.
+- **Freeze** stops the drift, so the voice keeps looping where it is. On a live voice it also stops the recording.
+
+## grid
+
+Made for a varibright 128 grid. toga and midigrid work too, if they are installed.
 
 | | |
 | --- | --- |
-| rows 1-6 | voices: press to move the section, hold + press to set it |
-| rows 7-8 | up / down per column, press both to reset |
-| columns 1-11 | reverb, delay, shimmer, dimension, chorus, vibe, wobble, crush, spiral, octaver, glitch |
-| columns 12-16 | region LFO, volume LFO, reseed / randomize, volume, density |
+| rows 1-6 | One voice each: press to move its section, hold one key and press another to set start and end |
+| row 7 / row 8 | Up / down for the control in that column, hold to keep moving |
+| rows 7 and 8 together | Off, or back to the default |
 
-Both reverb keys freeze the reverb. Hold a voice row + column 15 for its volume, + column 16 to lock / freeze it.
+| column | control |
+| --- | --- |
+| 1-11 | Reverb, delay, shimmer, dimension, chorus, vibe, wobble, bitcrush, spiral, octave down, glitch |
+| 12 / 13 | Region LFO depth / volume LFO depth |
+| 14 | Row 7 reseeds, row 8 randomizes |
+| 15 | Volume of the selected voice |
+| 16 | Density |
 
-## notes
+- Both reverb keys freeze the reverb.
+- Hold a voice row and use column 15 for the volume of that voice, column 16 to lock it (row 7) or freeze it (row 8).
+- Holding a voice row also catches a section that is moved by the region LFO.
 
-- Pitch is relative to the source, so any sound works. *Pitch Amount* under `VOICES` blends from scale movement (FULL) to the original pitch (OFF).
-- The more voices, the fewer layers each gets: 14, 10, 6, 5, 4, 4.
-- Long files are sliced from a random position. *Slice Length* under `SOURCE` shows the real per-voice limit.
-- Reverb *Type* (system / dattorro / bib / cybercity / galactic) is under `REVERB`.
-- *Tape Sim* is Airwindows ToTape9. Turning it on shows its controls: *Tape Input* is how hard you hit the tape, *Tape Output* the level after it, *Tilt* and *Shape* set the tone, *Bias* above 57 % soaks up highs (near 100 % it swallows the sound) and below 50 % gets grainy, and *Head Bump* / *Head Freq* set the bass boost. The defaults are close to the fixed settings of earlier versions, 1 dB hotter. The wow and flutter settings of *Wobble* show up once *Wobble* is above 0.
-- cybercity grows its tail with louder input. *Position* moves you through the space: 100 % is the far seats with a big, late wash, lower values bring early echoes closer, brighter and stronger and push the tail back.
-- *Prism* adds clean, in-tune highs one octave, an octave and a fifth, and two octaves above the sound. *Tone* sets how high it starts, *Color* goes from round (octave) to glassy (two octaves), *Crisp* adds bite to the attacks, *Motion* lets the layers drift in level and stereo, and *Ring* is the tail (at the minimum there is none, which also saves CPU). Already bright sounds get less of it, so they don't turn harsh.
-- *Drive* is a two-stage tube-style overdrive. Lows and highs are driven separately, so chords and bass stay clear. *Drive* goes from light warmth to full saturation at about the same loudness, *Style* from a warm tube (0) to a hard crunch (100), and *Tone* sets the top end.
-- *Fuzz* is thick and sustained. *Gain* sets the sustain, *Bias* starves the circuit: higher values get nasal, then sputter and gate as notes fade. *Sub Octave* adds the octave below, *Octave Up* the octave above, and *Tone* goes from dark over scooped to bright.
-- *Wavesets* cuts the sound into tiny pieces where the wave crosses zero, then repeats and rearranges them. New sound always plays first, without delay, and attacks always break through. *Size* goes from single waves (buzzing, robotic) to longer fragments, *Repeat* is the most times a piece can repeat, *Shuffle*, *Flip*, *Pitch* and *Skip* are the chances that the repeats come from an earlier piece, run backwards, jump in pitch or fall silent. *Melt* blends the pieces into each other, *Grit* goes from smooth loop points to rough ones.
-- *Spectral* splits the sound into partials. *Blur* turns them into long tails, *Thin* keeps only the strongest until a ghostly melody is left, *Scatter* delays each part of the spectrum by a different time, and *Freeze* holds the sound. It has a latency of about 0.1 s.
-- *Spiral* is a tempo-synced echo where every repeat moves one step further up or down (*Rise*). When it reaches the edge of its range it folds back and keeps going, like an endless staircase. *Span* sets how far it travels before folding, *Feedback* how many steps you hear (near 100 % it goes on for a long time), *Glide* bends the pitch further along the way for four divisions after each attack, *Tone* sets how bright the repeats stay, and *Spin* moves them around the stereo field.
-- galactic is a huge, wide space for pads and drones. *Size* goes from a small room to a vast space, *Damping* darkens the sound right away without shortening the tail, and *Mod Depth* / *Mod Rate* set the slow stereo detune that makes it wide. While frozen it keeps its size.
-- The LPF, HPF and tilt EQ can each sit before or after the sound-shaping effects (bitcrush to multiband, including shimmer): see `FILTER > Position` and `EQ > Tilt Position` (both default to before). After still means before spiral, halo, delay and reverb, so tails ring out when you close the filter. Bass, mid and treble always come before the effects.
-- With the filter after the effects there is one filter for the whole mix. Voices that *Voice Variance* makes darker stay darker, and locked voices keep their own filter settings.
-- The bib reverb's `Shimmer` works both ways: positive values bloom an octave up, negative values an octave down, and 0 is off.
-- Recordings and loops go to `dust/audio/grains/`.
+## screen
+
+- Each voice shows its waveform. Dotted lines mark the section. The bar on the left line is the volume, the bar on the right line the pitch, up or down from the middle.
+- Each horizontal line is a layer with its loop range and playhead.
+- Corner marks mean locked, blinking layer ends mean frozen.
+- Small icons at the bottom right show the active effects, brighter means more.
+
+## samples
+
+wav, aif, flac and ogg, mono or stereo. The first entries in `PARAMS` pick a file per voice, and a new slot shows up as you fill them.
+
+`PARAMS > SOURCE`
+
+| | |
+| --- | --- |
+| `Unload All` | Empties all voices |
+| `Load Random` | Same as `K1+K2`: new files for all voices that are not locked |
+| `Load 1 Random` to `Load 6 Random` | Loads that many voices |
+| `Folder` | Where random files come from. Up to 2000 files, 6 folders deep |
+| `Re-scan Folder` | Finds files you added while grains was running |
+| `Slice Length` | Long files are cut to this length, starting at a random spot |
+| `Normalize` | Evens out the level between samples |
+| `Re-slice` | Takes a new random slice of the same files |
+
+Memory is shared by all voices. With six voices each one can hold about 1:27 in stereo or 2:55 in mono. `Slice Length` shows the limit when you get close to it.
+
+## voices
+
+`PARAMS > VOICES`
+
+| | |
+| --- | --- |
+| `Density` | Total number of layers |
+| `Pitch Amount` | FULL moves in the scale, OFF plays everything at its original pitch and forwards, in between is a blend |
+| `Tuning` | Transposes everything |
+| `Scale` | 17 chords and scales, from octaves to chromatic |
+| `Voice Spread` / `Layer Spread` | How far voices / the layers in a voice are apart in the scale |
+| `Voice Variance` | How different voices are in speed, brightness and level |
+| `Energy` | How fast layers drift, pan and swell. OFF at the minimum |
+| `Pitch Change` | How often layers pick a new note. OFF at the minimum |
+| `Reverse Chance` | How many layers run backwards |
+| `Rate Slew` | Glide time between notes |
+| `Pan Width` | How wide layers move in stereo |
+| `Level Floor` | How far layers fade as they swell: 0 % fades to silence, 100 % keeps them steady |
+| `Freeze All` | Stops all drift |
+| `Interpolation` | `linear (eco)` saves CPU |
+
+**Chord progressions:** `Progression` moves all voices through a set of chords, a random walk, or your own four steps (`custom`, then `Prog Step 1-4`). `Prog Time Base` and `Prog Every` set the pace in bars or seconds, `Prog Chance` how likely each change is. The chords follow the scale.
+
+`PARAMS > PER VOICE` has start, width, volume and pitch of every voice, handy for MIDI mapping.
+
+## LFOs
+
+`PARAMS > LFO`. All three have eight shapes (sine, triangle, ramp up, ramp down, square, smooth rand, drunk, sample+hold) and run free or in time with the norns clock.
+
+- **Volume LFO:** voices take turns getting louder, while the total level stays about the same.
+- **Region LFO:** animates the sections. `Mode` `scan` moves them, `breathe` changes their width, `orbit` does both. `Spread` offsets the voices from each other.
+- **Pitch LFO:** `Mode` `smooth` is vibrato, `scale` steps through the scale. `Spread` offsets the voices here too.
+
+`Lock` keeps randomize away from the LFOs. It is on by default.
+
+## randomize
+
+`K1+K3` rolls a new state, `K1+K2+K3` (reseed) only moves the layers to new places and keeps all settings.
+
+`PARAMS > RANDOMIZE`
+
+| | |
+| --- | --- |
+| `Roll Amount` | How far each roll moves from the current state |
+| `Roll Time` | Instant, or a glide of up to two minutes |
+| `tune` | Scale, tuning, spread and the notes of the layers |
+| `motion` | Energy, pitch change, slew, reverse, level floor |
+| `space` | Pan width, variance, the character of delay and shimmer |
+| `shape` | Sections |
+| `voice` | Volume and pitch per voice |
+| `effects` | Which effects are on, and their settings |
+
+Set a part to `hold` to keep it. Every effect group also has its own `Lock`, and `OTHER > Lock All Effects` locks them all at once. At most four effects are switched on per roll. While a voice is locked, scale and tuning stay as they are.
+
+Undo and redo go back 10 steps and cover randomizing, reseeding, loading, volume and pitch moves, scale and spread, `Clear All`, and sections set on the grid.
+
+## morph
+
+Morph blends between two states, A and B, including sections, tuning and effects.
+
+1. Hold `K1` to turn morph on. You are at A.
+2. Turn `E1` all the way to B and change things, or randomize.
+3. Turn `E1` to move between them.
+
+At either end you edit that end. `PARAMS > MORPH` also has `Store A`, `Store B` and `Clear Morph`, and an `LFO` that moves the morph for you (`Depth`, `Shape`, `Time Base`, `Division` or `Free Cycle`, `Smoothing`). Turning the morph by hand stops the LFO. Samples, LFOs, progressions, freezes and the reverb type are not morphed.
+
+## recording
+
+Everything is saved to `dust/audio/grains/`. The settings are in `PARAMS > RECORD`.
+
+**Record input:** hold `K2` to record into the selected voice, or `K3` for a new one. Any key stops. `Gain`, `Max Time`, `Normalize`, `Source` (stereo, mono sum, left, right) and `Monitor` apply.
+
+**Live input:** set `Hold K2/K3` to `go live`, and the same keys start a live voice that keeps recording into a loop while its layers play it. Hold again to stop, the sound stays. One voice can be live at a time.
+
+| | |
+| --- | --- |
+| `Live Source` | `input`, or `resample` to feed grains its own output |
+| `Live Length` | Length of the loop, 2 to 30 s |
+| `Live Overdub` | How much of the old sound stays on each pass |
+| `Live Monitor` | Lets you hear the input directly |
+| `Save Live!` | Writes the live loop to a file |
+
+**Record a loop:** `RECORD LOOP!` records the output as a seamless loop of `Loop Length`, with the end faded into the start over `Crossfade`. `BOUNCE to Active` also loads it into the selected voice, `BOUNCE to New` into a free one.
+
+`Clean Input Recordings!` and `Clean Loops!` delete recordings that no loaded voice and no preset uses. They ask first.
+
+The norns input monitor is off while grains is running.
+
+## effects
+
+Active effects move to the top of `PARAMS`, followed by `Clear All`. All effects are off at `Mix` 0 and then use no CPU.
+
+**Order:** voices (with LPF and HPF) > bitcrush > resonate > EQ > tilt > wavefold > ringmod > shaper drive > drive > fuzz > glitch > wavesets > tape > octaver > spectral > shimmer > prism > rotation > chorus > haas > multiband > spiral > halo > delay > reverb > width.
+
+`FILTER > Position` and `EQ > Tilt Position` can move the filter and the tilt EQ after multiband. That is still before spiral, halo, delay and reverb, so tails ring out when you close the filter.
+
+### space
+
+- **REVERB:** five types. `Decay` is the length of the tail, `Damping`, `Pre Delay`, `Mod Depth` and `Mod Rate` shape it where the type has them. `Delay > Reverb` sets how much of the delay and halo goes into the reverb, `Freeze` holds the tail forever.
+  - `system`: the norns reverb, set up in `PARAMS > REVERB` of norns
+  - `dattorro`: classic plate
+  - `bib`: lush, with a built-in `Shimmer` that blooms an octave up (positive) or down (negative)
+  - `cybercity`: big halls whose tail grows with louder input. `Position` goes from close and bright to the far seats with a big, late wash
+  - `galactic`: huge and wide, for pads and drones. `Size` goes from a small room to a vast space, `Damping` darkens it, `Mod Depth` and `Mod Rate` set the slow stereo detune
+- **DELAY:** up to 5 s, free or synced. `L/R Ratio` gives each side its own time, `Mod Depth` / `Mod Freq` add wobble, `Ping-Pong` moves the repeats across the stereo field, `Ducking` keeps them out of the way while something plays. `Feedback` above 100 % builds up.
+- **HALO:** two warm, saturated echoes, at the set time and at three quarters of it. `Depth` and `Rate` move them, `Saturation`, `Tone` and `Low Cut` set the color.
+- **SPIRAL:** an echo in time with the clock, where every repeat moves one step further up or down (`Rise`). At the edge of its range it folds back and keeps going, like an endless staircase. `Division` sets the time, `Span` how far it travels first, `Feedback` how many steps you hear, `Glide` bends the pitch along the way, `Tone` sets the brightness and `Spin` moves the repeats around you.
+
+### pitch and highs
+
+- **SHIMMER:** pitch-shifted echoes, two octaves down to two up (`Pitch Shift`). `HPF` sets what gets shifted, `LPF` how bright it is, `Variance` detunes at random, `Delay` and `Feedback` stretch it. `Mix Mod` lets the amount wander.
+- **PRISM:** clean, in-tune highs one octave, an octave and a fifth, and two octaves above the sound. `Tone` sets how high it starts, `Color` goes from round to glassy, `Crisp` adds bite to attacks, `Motion` lets the layers drift, `Ring` is the tail. Bright sounds get less of it.
+- **OCTAVER:** `Up` and `Down` add an octave, `Detune` widens it.
+
+### distortion
+
+- **DRIVE:** two-stage tube-style overdrive that keeps chords and bass clear. `Drive` is the amount, `Style` goes from warm tube to hard crunch, `Tone` sets the top end.
+- **FUZZ:** thick and sustained. `Gain` sets the sustain, `Bias` starves the circuit, so it gets nasal, then sputters and gates. `Sub Octave` and `Octave Up` add octaves, `Tone` goes from dark over scooped to bright.
+- **BITCRUSH:** lowers sample `Rate` and `Bits`. `Mix Mod` lets the amount wander.
+- **WAVEFOLD:** folds the wave back on itself. `Drive` adds folds, `Symmetry` makes them lopsided.
+- **RINGMOD:** metallic to tremolo depending on `Freq`, `Sweep` keeps it moving.
+- **MULTIBAND:** `Comp` is a three-band compressor that brings up quiet detail.
+
+### tape
+
+- `Tape Sim`: Airwindows ToTape9. `Tape Input` is how hard you hit the tape, `Tape Output` the level after it, `Tape Tilt` and `Tape Shape` the tone, `Tape Flutter` and `Tape Flutter Speed` the movement, `Head Bump` and `Head Freq` the bass boost. `Tape Bias` above 57 % soaks up highs, below 50 % it gets grainy.
+- `Saturation` and `Shaper Drive`: two simple, soft ways to add warmth.
+- `Wobble`: wow and flutter. `Wow Depth`, `Wow Speed`, `Flutter Depth`, `Flutter Speed` and `Flutter Var` appear once it is on.
+- `More Tape`: a worn cassette with hiss, dull highs and an unsteady motor.
+
+### texture
+
+- **WAVESETS:** cuts the sound where the wave crosses zero, then repeats and rearranges the pieces. `Size` goes from buzzing single waves to longer fragments, `Repeat` is the most repeats, `Shuffle`, `Flip`, `Pitch` and `Skip` are the chances for an earlier piece, a reversed one, a jump in pitch or silence. `Melt` blends the pieces, `Grit` roughens them. Attacks always come through.
+- **SPECTRAL:** works on single partials. `Blur` turns them into long tails, `Thin` keeps only the strongest, `Scatter` delays each part of the spectrum differently, `Freeze` holds the sound. Adds about 0.1 s of latency.
+- **GLITCH:** catches short pieces and stutters them. `Glitch` is how often, `Min Length` / `Max Length` and `Max Stutters` set the pieces, `Reverse Chance`, `Pitch Chance`, `Gate` and `Decay` shape them.
+- **RESONATE:** five tuned resonators. `Root` and `Voicing` set the chord, `Decay` how long it rings. It follows tuning and progressions, and with voicing `scale` also the scale.
+
+### tone and stereo
+
+- **FILTER:** `LPF`, `Resonance`, `HPF`. Before the effects each voice has its own filter, varied by `Voice Variance`. After them there is one for the whole mix, but darker and locked voices keep theirs.
+- **EQ:** `Bass`, `Mid`, `Treble` and `Tilt`.
+- **CHORUS:** `Dimension` is wide and subtle, `Stereo Chorus` classic, `Vibe` a slow, drifting detune with `Vibe Drift` as its speed.
+- **STEREO:** `Width`, `Haas Effect` (right side slightly late), `Binaural Pan` (natural panning for headphones), `Rotation` (turns the stereo field).
+
+## presets
+
+Use the norns `PSET` menu. A preset stores all settings, the samples with their slices, layer positions, locks and both morph states. Save a live loop with `Save Live!` first, otherwise it is not part of the preset.
+
+Recording settings, folder, slice length, normalize, interpolation, reverb type, binaural pan and the `hold` settings are remembered between sessions without a preset.
+
+## performance
+
+If you hear crackles, lower `Density`, set `Interpolation` to `linear (eco)`, or turn off effects. Spectral, prism, the cybercity reverb and tape sim need the most.
 
 ## structure
 
@@ -93,11 +294,12 @@ Both reverb keys freeze the reverb. Hold a voice row + column 15 for its volume,
 - `lib/core.lua`: shared state, values queued for the engine
 - `lib/params.lua`, `fxmenu.lua`: all parameters, active effects on top of the menu
 - `lib/control.lua`, `keys.lua`, `gridui.lua`: encoders, key combos, grid
-- `lib/voices.lua`: layers, sections, pitch and level per voice
-- `lib/source.lua`, `rec.lua`: loading, recording, live input, loops
+- `lib/voices.lua`, `scale.lua`, `pit.lua`: layers, sections, pitch and level per voice, scales, layer drift
+- `lib/source.lua`, `tape.lua`, `rec.lua`: loading, file scan, recording, live input, loops
 - `lib/view.lua`, `icons.lua`: screen, redraws only the voices that changed
-- `lib/roll.lua`, `dice.lua`, `morph.lua`, `sync.lua`, `prog.lua`: randomize, morph, LFOs, chord progressions
+- `lib/roll.lua`, `dice.lua`, `shuffle.lua`, `morph.lua`, `sync.lua`, `prog.lua`: randomize, shuffles, morph, LFOs, chord progressions
 - `lib/store.lua`, `undo.lua`: presets, settings, undo
+- `lib/installer.lua`: plugin install and updates
 - `lib/engine_grains.sc`: loads samples and passes values to the plugin
 - `lib/plugin/`: the DSP, one UGen in C++ (`layers.h` for voices and live input, `effects.h` for the effects, `transform.h` for Wavesets and Spectral, `dirt.h` for Drive and Fuzz, `spiral.h` for Spiral). The key lists in `engine_grains.sc` are the source of `keys.h`, so run `./build.sh` after changing them or any C++ file. It needs the SuperCollider plugin headers and the `aarch64` and `armhf` cross compilers.
 
