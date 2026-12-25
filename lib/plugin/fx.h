@@ -74,6 +74,8 @@ struct Fx {
     const float* G;
     Gate gate[NFX];
     Ramp level, wid;
+    float play;
+    int side;
     Tilt tl[2];
     Cut cut;
 
@@ -287,6 +289,7 @@ struct Fx {
     void bib(f2* x, float mix);
     void city(f2* x, float mix);
     void galactic(f2* x, float mix);
+    void deck(f2* x, int place);
     void width(f2* x);
     void next(f2* x);
 };

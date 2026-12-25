@@ -14,7 +14,7 @@ Engine_grains : CroneEngine {
 			gl_ratio, gl_mix, gl_min, gl_max, gl_stutters, gl_rev, gl_pitch, gl_gate, gl_decay, gl_r1, gl_r2, gl_r3, gl_r4,
 			ws_mix, ws_size, ws_repeat, ws_shuffle, ws_flip, ws_pitch, ws_skip, ws_melt, ws_grit,
 			spec_mix, spec_blur, spec_thin, spec_scatter, spec_freeze,
-			tape_mix, tp_in, tp_tilt, tp_shape, tp_flut, tp_speed, tp_bias, tp_bump, tp_freq, tp_out, reel_mix, wobble_mix, wobble_amp, wobble_rpm, flutter_amp, flutter_freq, flutter_var, genloss_mix,
+			tape_mix, tp_in, tp_tilt, tp_shape, tp_flut, tp_speed, tp_bias, tp_bump, tp_freq, tp_out, reel_mix, wobble_mix, wobble_amp, wobble_rpm, flutter_amp, flutter_freq, flutter_var, genloss_mix, tape_pos,
 			sub_mix, super_mix, sub_detune,
 			sh_mix, sh_mod, sh_oct, sh_pitchv, sh_lowpass, sh_hipass, sh_fbdelay, sh_fb,
 			prism_mix, prism_tone, prism_color, prism_crisp, prism_motion, prism_ring, stchorus_mix, vibe_mix, vibe_drift, dimension_mix, ott_mix,

@@ -121,7 +121,7 @@ function M.key(n, z)
 end
 
 local OUT = {"^morph", "^prog", "^[vrp]lfo", "^do_", "^lock_", "^freeze", "^rec_", "^bounce_", "^roll_"}
-local FIXED = {source = true, src_norm = true, rev_freeze = true, spec_freeze = true, chunk = true, lseed = true, level = true, rev_kind = true, d_series = true, binaural = true, filter_pos = true, tilt_pos = true}
+local FIXED = {source = true, src_norm = true, rev_freeze = true, spec_freeze = true, chunk = true, lseed = true, level = true, rev_kind = true, d_series = true, binaural = true, filter_pos = true, tilt_pos = true, tape_pos = true}
 local function fixed(id)
   if FIXED[id] then return true end
   for _, p in ipairs(OUT) do if id:find(p) then return true end end

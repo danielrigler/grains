@@ -225,13 +225,15 @@ The norns input monitor is off while grains is running.
 
 Active effects move to the top of `PARAMS`, followed by `Clear All`. All effects are off at `Mix` 0 and then use no CPU.
 
-**Order:** voices (with LPF and HPF) > bitcrush > resonate > EQ > tilt > wavefold > ringmod > shaper drive > drive > fuzz > glitch > wavesets > tape > octaver > spectral > shimmer > prism > rotation > chorus > haas > multiband > spiral > halo > delay > reverb > width.
+**Order:** voices (with LPF and HPF) > resonate > EQ > tilt > wavefold > ringmod > shaper drive > drive > fuzz > bitcrush > glitch > wavesets > tape > octaver > spectral > shimmer > prism > chorus > multiband > haas > spiral > halo > delay > reverb > rotation > width.
 
 `FILTER > Position` and `EQ > Tilt Position` can move the filter and the tilt EQ after multiband. That is still before spiral, halo, delay and reverb, so tails ring out when you close the filter.
 
+`TAPE > Position` can move the tape effects after the reverb, so they color the whole sound, tails included, like a mix recorded to tape. `Shaper Drive` stays with the distortions. The `system` reverb is part of norns, so it always comes last.
+
 ### space
 
-- **REVERB:** five types. `Decay` is the length of the tail, `Damping`, `Pre Delay`, `Mod Depth` and `Mod Rate` shape it where the type has them. `Delay > Reverb` sets how much of the delay and halo goes into the reverb, `Freeze` holds the tail forever.
+- **REVERB:** five types. `Decay` is the length of the tail, `Damping`, `Pre Delay`, `Mod Depth` and `Mod Rate` shape it where the type has them. `Delay > Reverb` sets how much of the delay, halo and spiral goes into the reverb, `Freeze` holds the tail forever.
   - `system`: the norns reverb, set up in `PARAMS > REVERB` of norns
   - `dattorro`: classic plate
   - `bib`: lush, with a built-in `Shimmer` that blooms an octave up (positive) or down (negative)
@@ -262,6 +264,7 @@ Active effects move to the top of `PARAMS`, followed by `Clear All`. All effects
 - `Saturation` and `Shaper Drive`: two simple, soft ways to add warmth.
 - `Wobble`: wow and flutter. `Wow Depth`, `Wow Speed`, `Flutter Depth`, `Flutter Speed` and `Flutter Var` appear once it is on.
 - `More Tape`: a worn cassette with hiss, dull highs and an unsteady motor.
+- `Position`: before the reverb, or after it to color the tails too.
 
 ### texture
 

@@ -227,7 +227,7 @@ void Fx::spectral(f2* x) {
 }
 
 void Fx::tape(f2* x) {
-    if (!open(F_TAPE, G[G_tape_mix], .005f)) return;
+    if (!open(F_TAPE, G[G_tape_mix] * play, .005f)) return;
     float p[9];
     for (int i = 0; i < 9; ++i) p[i] = ta.l[i].to(G[G_tp_in + i], .1f, k);
     const float os = k.sr / 44100.f, sh = clip(p[2], .02f, .98f), f1 = (1.f - sh) / os, f3 = sh / os;
@@ -328,7 +328,7 @@ void Fx::tape(f2* x) {
 }
 
 void Fx::reel(f2* x) {
-    if (!open(F_REEL, G[G_reel_mix])) return;
+    if (!open(F_REEL, G[G_reel_mix] * play)) return;
     f2 w[NB];
     Keep<Pole> p(rl.p);
     EACH w[j] = p(csoft(x[j] * 4.24f + .1f) - .1495f, .58f) * .612f;
@@ -336,7 +336,7 @@ void Fx::reel(f2* x) {
 }
 
 void Fx::wobble(f2* x) {
-    if (!open(F_WOB, G[G_wobble_mix], .22f)) return;
+    if (!open(F_WOB, G[G_wobble_mix] * play, .22f)) return;
     woL.put(t, x, n);
     const float r = G[G_wobble_amp] * .2f * sinf(TAU * wo.o1.to(G[G_wobble_rpm] / 60.f, k)) + G[G_flutter_amp] * .1f * sinf(TAU * wo.o2.to(G[G_flutter_freq] + wo.n.to(G[G_flutter_var], rng, k), k));
     wo.x = (wo.x + r * n) * .9999f;
@@ -348,7 +348,7 @@ void Fx::wobble(f2* x) {
 }
 
 void Fx::genloss(f2* x) {
-    if (!open(F_LOSSG, G[G_genloss_mix], .025f)) return;
+    if (!open(F_LOSSG, G[G_genloss_mix] * play, .025f)) return;
     const float s = k.sr / 44100.f;
     f2 v[NB];
     EACH v[j] = csoft(x[j] * 1.8f);
@@ -680,6 +680,7 @@ void Fx::spiral(f2* x) {
     sp.run(spL, t, x, w, {60.f / greater(G[G_spiral_bpm], 1) * G[G_spiral_div], G[G_spiral_feedback], rise >= .5f ? rise * 2.f : rise + .5f, G[G_spiral_glide], G[G_spiral_span], G[G_spiral_tone], G[G_spiral_spin]}, k, n);
     const Ramp& m = gate[F_SPIRAL].r;
     blend(x, w, 1, 0, m.a, m.d(n), n);
+    blend(dly, w, 1, 0, m.a, m.d(n), n);
 }
 
 void Fx::halo(f2* x) {
@@ -1094,15 +1095,27 @@ void Fx::width(f2* x) {
     EACH2 { const f4 v = ld(x + j), m = (v + cross(v)) * .5f; st(x + j, m + (v - m) * g()); }
 }
 
+void Fx::deck(f2* x, int place) {
+    const int want = G[G_tape_pos] > 0;
+    if (!place) {
+        int on = 0;
+        for (int i = F_TAPE; i <= F_LOSSG; ++i) on |= gate[i].on;
+        if (!on) side = want;
+        play = side == want;
+    }
+    if (place == side) { tape(x); reel(x); wobble(x); genloss(x); }
+}
+
 void Fx::next(f2* x) {
-    crush(x); reso(x); eq(x);
+    reso(x); eq(x);
     const bool late = G[G_tilt_pos] > 0;
     if (tl[0].to(late ? 0 : G[G_tilt], k)) tl[0].run(x, n);
-    fold(x); ring(x); shape(x); drive(x); fuzz(x); glitch(x); waves(x); tape(x); reel(x); wobble(x); genloss(x); octaver(x);
-    spectral(x); shimmer(x); prism(x); rotate(x); chorus(x); vibe(x); dimension(x); haas(x); ott(x);
+    fold(x); ring(x); shape(x); drive(x); fuzz(x); crush(x); glitch(x); waves(x); deck(x, 0); octaver(x);
+    spectral(x); shimmer(x); prism(x); chorus(x); vibe(x); dimension(x); ott(x);
     if (tl[1].to(late ? G[G_tilt] : 0, k)) tl[1].run(x, n);
     const bool f = G[G_filter_pos] > 0;
     cut.run(x, n, f ? G[G_f_cut] : 2e4f, G[G_f_res], f ? G[G_f_hpf] : 20, k);
+    haas(x);
     level.to(G[G_master], .05f, k);
     gain(x, level.a, level.d(n), n);
     zero(dly);
@@ -1110,5 +1123,6 @@ void Fx::next(f2* x) {
     const int s = (int)G[G_rev_sel];
     const float m = G[G_rev_mix];
     plate(x, s == 0 ? m : 0); bib(x, s == 1 ? m : 0); city(x, s == 2 ? m : 0); galactic(x, s == 3 ? m : 0);
+    deck(x, 1); rotate(x);
     t += n;
 }
