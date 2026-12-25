@@ -1,7 +1,7 @@
 --
 --
 --
---          grains v0.41
+--          grains v0.51
 --           @dddstudio
 --
 --
@@ -185,7 +185,7 @@ end
 function enc(n, d) if not Installer.busy() then T.control.enc(n, d) end end
 
 local function idle()
-  timer = metro.init(redraw, 0.1)
+  timer = metro.init(function() redraw() end, 0.1)
   timer:start()
 end
 

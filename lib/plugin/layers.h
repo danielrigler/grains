@@ -7,9 +7,7 @@ static const float K4 = 1.f / (1.f - 1.8315639e-2f);
 INL float ease4(float x) { return (1.f - expf(-4.f * x)) * K4; }
 
 template <int CH> INL f4 quad(const float* s) {
-    if (CH == 1) return ld(s);
-    const f4 a = ld(s), b = ld(s + 3);
-    return (f4){a[0], a[2], b[1], b[3]};
+    return CH == 1 ? ld(s) : even(ld(s), ld(s + 4));
 }
 
 template <int CH, bool CUB> static void read(const float* s, float f0, float r, float* o, int n) {
@@ -20,16 +18,21 @@ template <int CH, bool CUB> static void read(const float* s, float f0, float r, 
         const f4 x = p - __builtin_convertvector(i, f4);
         if (CUB) {
             const f4 a = quad<CH>(s + CH * i[0]), b = quad<CH>(s + CH * i[1]), c = quad<CH>(s + CH * i[2]), d = quad<CH>(s + CH * i[3]);
-            const i4 l = {0, 4, 1, 5}, h = {2, 6, 3, 7};
-            const f4 ab0 = __builtin_shuffle(a, c, l), ab1 = __builtin_shuffle(b, d, l), cd0 = __builtin_shuffle(a, c, h), cd1 = __builtin_shuffle(b, d, h);
-            st(o + j, cubic(x, __builtin_shuffle(ab0, ab1, l), __builtin_shuffle(ab0, ab1, h), __builtin_shuffle(cd0, cd1, l), __builtin_shuffle(cd0, cd1, h)));
+            const f4 u = zlo(a, c), v = zlo(b, d), w = zhi(a, c), z = zhi(b, d);
+            st(o + j, cubic(x, zlo(u, v), zhi(u, v), zlo(w, z), zhi(w, z)));
         } else {
             const float *a = s + CH * (i[0] + 1), *b = s + CH * (i[1] + 1), *c = s + CH * (i[2] + 1), *d = s + CH * (i[3] + 1);
-            const f4 u = {a[0], b[0], c[0], d[0]}, v = {a[CH], b[CH], c[CH], d[CH]};
-            st(o + j, u + x * (v - u));
+            const f4 y = CH == 1 ? two(ld2(a), ld2(b)) : even(ld(a), ld(b)), z = CH == 1 ? two(ld2(c), ld2(d)) : even(ld(c), ld(d)), u = even(y, z);
+            st(o + j, u + x * (odd(y, z) - u));
         }
         p += r4;
     }
+}
+
+static void hop(const float* s, int e, float* o, int n) {
+    if (e == 1) memcpy(o, s, n * 4);
+    else if (e == 2) EACH4 st(o + j, even(ld(s + 2 * j), ld(s + 2 * j + 4)));
+    else EACH o[j] = s[j * e];
 }
 
 struct Layer {
@@ -43,8 +46,7 @@ struct Layer {
     double pos[2], at;
     float xf;
     Lag dk[2];
-    Ramp mx, gl, gr, near, far, dly, lv;
-    float hx, hy, hz;
+    Ramp mx, gl, gr, lv;
 };
 
 struct Vox {
@@ -69,12 +71,11 @@ struct Layers {
     Clk k;
     uint32_t t;
     int stride;
-    float bin;
     Ramp bm;
     Vox vo[VN];
     uint8_t use[POOL];
     Layer pool[POOL];
-    Line<256> bl[POOL];
+    Ear ear[POOL];
     Rec re;
     f2 tap[NB];
     float msg[4];
@@ -96,7 +97,7 @@ struct Layers {
     }
 
     void seed(Layer& l) {
-        l.kTune = rng.r(1.5f, 5); l.kDir = rng.r(3, 9); l.kAmp = rng.r(2.5f, 7); l.kPan = rng.r(4, 12); l.slew = rng.r(.1f, .7f);
+        l.kTune = k.dt / rng.r(1.5f, 5); l.kDir = k.dt / rng.r(3, 9); l.kAmp = k.dt / rng.r(2.5f, 7); l.kPan = k.dt / rng.r(4, 12); l.slew = rng.r(.1f, .7f);
     }
     void env(Layer& l, float to, float d) { l.e0 = l.ev; l.e1 = to; l.et = 0; l.ed = d; }
 
@@ -121,6 +122,7 @@ struct Layers {
         if (f < 0) return;
         Layer& l = pool[f];
         memset((void*)&l, 0, sizeof l);
+        memset((void*)&ear[f], 0, sizeof *ear);
         use[f] = 1;
         l.v = v; l.ly = ly; l.buf = vo[v].buf; l.idx = -1; l.on = true; l.dirp = 1;
         env(l, 1, 1);
@@ -182,8 +184,8 @@ struct Layers {
         if (lo >= 1 && hi < F - 3) {
             const float* s = b->data + (size_t)base * ch + c;
             const float f0 = (float)(p - (base + 1));
-            if (r == 1.f && f0 == 0.f) { if (ch == 1) memcpy(o, s + 1, n * 4); else EACH o[j] = s[(j + 1) * 2]; return; }
-            if (ch == 1) cub ? read<1, true>(s, f0, r, o, n) : read<1, false>(s, f0, r, o, n);
+            if (r == (int)r && f0 == (int)f0) hop(s + ((int)f0 + 1) * ch, (int)r * ch, o, n);
+            else if (ch == 1) cub ? read<1, true>(s, f0, r, o, n) : read<1, false>(s, f0, r, o, n);
             else cub ? read<2, true>(s, f0, r, o, n) : read<2, false>(s, f0, r, o, n);
             return;
         }
@@ -212,7 +214,7 @@ struct Layers {
         }
 
         const int o = l.idx;
-        if (o < 0 || rng.u() < P(C, V_prate, v) / l.kTune * k.dt) {
+        if (o < 0 || rng.u() < P(C, V_prate, v) * l.kTune) {
             float s = 0, m[5];
             for (int i = 0; i < 5; ++i) s += m[i] = P(C, V_weight1 + i, v);
             float x = rng.u() * s;
@@ -220,7 +222,7 @@ struct Layers {
             for (int i = 0; i < 5; ++i) if (m[i] > 0) { l.idx = i; if ((x -= m[i]) < 0) break; }
         }
         const float mr = P(C, V_mrate, v);
-        if ((l.dirp += mr / l.kDir * k.dt) >= 1.f) { l.dirp -= (int)l.dirp; l.dir = rng.u() >= P(C, V_revprob, v) ? 1.f : -1.f; if (o < 0) l.dirp = 0; }
+        if ((l.dirp += mr * l.kDir) >= 1.f) { l.dirp -= (int)l.dirp; l.dir = rng.u() >= P(C, V_revprob, v) ? 1.f : -1.f; if (o < 0) l.dirp = 0; }
         const float brs = b->samplerate > 0 ? (float)(b->samplerate * k.isr) : 1.f, tg = P(C, V_lrate1 + l.idx, v) * l.dir * brs, pt = P(C, V_pm, v) * P(C, V_pq1 + l.idx, v);
         if (o < 0) { l.pm = l.pmt = pt; l.rate.y = tg; l.lamp.y = P(C, V_lamp1 + l.idx, v); }
         if (pt != l.pmt) { l.pmt = pt; l.pmc = sc_max(1, (int)(P(C, V_plag, v) * k.cr)); l.pms = (pt - l.pm) / l.pmc; }
@@ -245,12 +247,14 @@ struct Layers {
         l.ev = l.et >= l.ed ? l.e1 : l.e0 + (l.e1 - l.e0) * ease4(l.et / l.ed);
         l.it += k.dt;
         const float in = l.it < l.i1 ? .25f * (expf(4.f * l.it / l.i1) - 1.f) * .018657360f : l.it < l.i1 + l.i2 ? .25f + .75f * (1.f - expf(-3.f * (l.it - l.i1) / l.i2)) * 1.0523957f : 1.f;
-        l.ampp = fold01(l.ampp + mr / l.kAmp * k.dt);
-        l.panp = fold01(l.panp + mr / l.kPan * k.dt);
-        const float fl = vx.fl.y, am = greater(sinf(TAU * l.ampp) * (1.f - fl) + 1.f + fl, 0) * in * l.ev * l.lamp.to(P(C, V_lamp1 + l.idx, v), l.slew, k);
-        const float az = sinf(TAU * l.panp) * vx.pw.y, ph = (az * .5f + .5f) * (PI1 * .5f), g = am * (1.f - bm.b * .2929f);
-        l.gl.set(cosf(ph) * g);
-        l.gr.set(sinf(ph) * g);
+        l.ampp = fold01(l.ampp + mr * l.kAmp);
+        l.panp = fold01(l.panp + mr * l.kPan);
+        const f4 lfo = sin1((f4){l.ampp, l.panp, 0, 0});
+        const float fl = vx.fl.y, am = greater(lfo[0] * (1.f - fl) + 1.f + fl, 0) * in * l.ev * l.lamp.to(P(C, V_lamp1 + l.idx, v), l.slew, k);
+        const float az = lfo[1] * vx.pw.y, g = am * (1.f - bm.b * .2929f);
+        const f4 pan = sin1((f4){.375f + az * .125f, .125f + az * .125f, 0, 0});
+        l.gl.set(pan[0] * g);
+        l.gr.set(pan[1] * g);
 
         if (l.gl.a + l.gr.a + l.gl.b + l.gr.b > 1e-6f && vx.out.a + vx.out.b > 1e-7f) {
             float y[NB] __attribute__((aligned(16))), z[NB] __attribute__((aligned(16)));
@@ -274,33 +278,21 @@ struct Layers {
                 EACH4 { const f4 p = ld(y + j); st(y + j, p + (ld(z + j) - p) * (m + d * (jv + (float)j))); }
             }
             if (!vx.hot) { vx.hot = true; memset(vx.x, 0, n * 8); }
-            f2* x = vx.x;
-            const f2 g0 = {l.gl.a, l.gr.a}, dg = {l.gl.d(n), l.gr.d(n)};
-            const float bm0 = bm.a, db = bm.d(n);
-            if (bm0 + bm.b == 0) { EACH x[j] += y[j] * (g0 + dg * (float)j); }
-            else {
-                const float tk = k.sr / 3920.f, di = 1.f / (tk + 1.f), kk = 1.2566f * tk * di, cc = .3889f * tk * di, th = fabsf(az) * (PI1 * .5f), c1 = (tk - 1.f) * di;
-                l.near.set(sinf(th * -1.2f + 1.1f * PI1) * kk + cc);
-                l.far.set(sinf(th * 1.2f + 1.1f * PI1) * kk + cc);
-                l.dly.set((th + sinf(th)) * .000255f * k.sr + 1.f);
+            if (bm.a + bm.b < 2) {
+                const f2 a = (f2){l.gl.a, l.gr.a} * (1.f - bm.a), z = (f2){l.gl.b, l.gr.b} * (1.f - bm.b);
+                lay(vx.x, y, a, (z - a) / (float)n, n);
+            }
+            if (bm.a + bm.b > 0) {
                 l.lv.set(g);
-                if (l.dly.a == 0) { l.near.a = l.near.b; l.far.a = l.far.b; l.dly.a = l.dly.b; }
-                const float da = l.lv.d(n), dn = l.near.d(n), df = l.far.d(n), dd = l.dly.d(n);
-                float fr[NB], nr[NB];
-                EACH {
-                    const float i = y[j] * (l.lv.a + da * j);
-                    l.hy = (i - l.hx) + c1 * l.hy;
-                    l.hx = i;
-                    nr[j] = l.hz;
-                    l.hz = l.hy * (l.near.a + dn * j) + i;
-                    fr[j] = l.hy * (l.far.a + df * j) + i;
-                }
-                bl[id].put(t, fr, n);
-                const bool rt = az > 0;
-                EACH {
-                    const float f = bl[id].lin(t + j, l.dly.a + dd * j), m = bm0 + db * j;
-                    const f2 q = y[j] * (g0 + dg * (float)j), h = rt ? (f2){f, nr[j]} : (f2){nr[j], f};
-                    x[j] += q + (h - q) * m;
+                const float da = l.lv.d(n), dm = bm.d(n);
+                float fr[NB], nr[NB + 1];
+                EACH4 st(y + j, ld(y + j) * (l.lv.a + da * (jv + (float)j)));
+                ear[id].run(t, y, fabsf(az), nr, fr, k, n);
+                const float *a = az > 0 ? fr : nr, *b = az > 0 ? nr : fr;
+                EACH4 {
+                    const f4 m = bm.a + dm * (jv + (float)j), u = ld(a + j) * m, v = ld(b + j) * m;
+                    st(vx.x + j, ld(vx.x + j) + zlo(u, v));
+                    st(vx.x + j + 2, ld(vx.x + j + 2) + zhi(u, v));
                 }
             }
         }
@@ -378,8 +370,8 @@ struct Layers {
             if (!o.hot) { if (o.cut.ml.b != 0 || o.cut.mh.b != 0) memset((void*)&o.cut, 0, sizeof o.cut); continue; }
             o.hot = false;
             o.cut.run(o.x, n, P(C, V_cutoff, v), P(C, V_res, v), P(C, V_hpf, v), k);
-            const float a = o.out.a, d = o.out.d(n);
-            EACH x[j] += o.x[j] * (a + d * j);
+            Fade g(o.out.a, o.out.d(n));
+            EACH2 st(x + j, ld(x + j) + ld(o.x + j) * g());
         }
         t += n;
     }

@@ -1,5 +1,5 @@
 Engine_grains : CroneEngine {
-	classvar <vk, <gk, srcHash = 0, nv = 6, nl = 14, cols = 128, mem = 2883584, memMax = 50331648, dir = "/home/we/dust/audio/grains/";
+	classvar <vk, <gk, srcHash = 0, nv = 6, nl = 14, cols = 128, mem = 3538944, memMax = 50331648, dir = "/home/we/dust/audio/grains/";
 	var s, lua, bus, vb, wb, gb, hb, memBuf, tap, core, ix, bufs, tok, want, cur, busy, live = -1, liveGen = 0, rec, rx, stale;
 
 	*initClass {
@@ -10,15 +10,18 @@ Engine_grains : CroneEngine {
 			reso_mix, reso_decay, reso_f1, reso_f2, reso_f3, reso_f4, reso_f5,
 			eq_low, eq_mid, eq_high, tilt, tilt_pos, filter_pos, f_cut, f_res, f_hpf,
 			wf_mix, wf_drive, wf_sym, ringmod_mix, ringmod_rate, ringmod_sweep, shaper_mix,
+			dr_mix, dr_drive, dr_tone, dr_style, fz_mix, fz_gain, fz_bias, fz_sub, fz_up, fz_tone,
 			gl_ratio, gl_mix, gl_min, gl_max, gl_stutters, gl_rev, gl_pitch, gl_gate, gl_decay, gl_r1, gl_r2, gl_r3, gl_r4,
-			tape_mix, reel_mix, wobble_mix, wobble_amp, wobble_rpm, flutter_amp, flutter_freq, flutter_var, genloss_mix,
+			ws_mix, ws_size, ws_repeat, ws_shuffle, ws_flip, ws_pitch, ws_skip, ws_melt, ws_grit,
+			spec_mix, spec_blur, spec_thin, spec_scatter, spec_freeze,
+			tape_mix, tp_in, tp_tilt, tp_shape, tp_flut, tp_speed, tp_bias, tp_bump, tp_freq, tp_out, reel_mix, wobble_mix, wobble_amp, wobble_rpm, flutter_amp, flutter_freq, flutter_var, genloss_mix,
 			sub_mix, super_mix, sub_detune,
 			sh_mix, sh_mod, sh_oct, sh_pitchv, sh_lowpass, sh_hipass, sh_fbdelay, sh_fb,
-			prism_mix, prism_tone, prism_ring, stchorus_mix, vibe_mix, vibe_drift, dimension_mix, ott_mix,
-			spiral_mix, spiral_bpm, spiral_div, spiral_feedback, spiral_rise, spiral_glide, spiral_span, spiral_tone,
+			prism_mix, prism_tone, prism_color, prism_crisp, prism_motion, prism_ring, stchorus_mix, vibe_mix, vibe_drift, dimension_mix, ott_mix,
+			spiral_mix, spiral_bpm, spiral_div, spiral_feedback, spiral_rise, spiral_glide, spiral_span, spiral_tone, spiral_spin,
 			halo_mix, halo_time, halo_fb, halo_depth, halo_rate, halo_sat, halo_tone, halo_lowcut,
 			d_mix, d_time, d_ratio, d_fb, d_hpf, d_lpf, d_wrate, d_wdepth, d_stereo, d_duck,
-			rev_mix, rev_sel, rev_series, rev_decay, rev_damp, rev_pre, rev_mdepth, rev_mrate, rev_freeze, rev_shim, rev_pos,
+			rev_mix, rev_sel, rev_series, rev_decay, rev_damp, rev_pre, rev_mdepth, rev_mrate, rev_freeze, rev_shim, rev_pos, rev_size,
 			live_gain, live_src, live_mon, live_pre, live_norm, live_rs, live_run];
 		srcHash = this.fileHash;
 	}

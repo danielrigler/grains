@@ -1,7 +1,7 @@
 local T = grains
 local Voices, Source, View = T.voices, T.source, T.view
 local V, PID, NV, LIVE, KEPT, AUDIO, amp = T.V, T.PID, T.NV, T.LIVE, T.KEPT, T.AUDIO, T.amp
-local floor, max, min = math.floor, math.max, math.min
+local floor, max = math.floor, math.max
 local DIR = AUDIO .. "grains/"
 local M = {bend = 0}
 local L = {t = 0}

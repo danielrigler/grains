@@ -7,6 +7,7 @@ local GLYPH = {
   c = {"11", "10", "11"}, S = {"011", "010", "110"}, G = {"110", "101", "111"}, T = {"111", "010", "010"},
   X = {"011101", "010111", "110101"}, D = {"110", "101", "110"}, R = {"111", "110", "101"},
   Z = {"01111", "01010", "11010"}, C = {"111", "100", "111"}, L = {"100", "100", "111"}, H = {"101", "111", "101"}, P = {"111", "111", "100"},
+  V = {"001", "111", "111"}, J = {"1010", "0101", "1010"}, Q = {"1110", "1010", "1011"}, Y = {"100", "101", "111"},
   oU = {"010", "101", "000"}, oD = {"000", "101", "010"}, oB = {"010", "101", "010"}
 }
 
@@ -58,10 +59,14 @@ local SPECS = {
   {"O", "reso", top("reso_mix"), {reso_mix = 0}},
   {"W", "wavefold", top("wf_mix"), {wf_mix = 0}},
   {"M", "ringmod", top("ringmod_mix"), {ringmod_mix = 0}},
+  {"V", "drive", top("dr_mix"), {dr_mix = 0}},
+  {"J", "fuzz", top("fz_mix"), {fz_mix = 0}},
   {"U", "sub", top("sub_mix", "super_mix"), {sub_mix = 0, super_mix = 0}, function() return c.sub_mix <= 0 and "oU" or c.super_mix <= 0 and "oD" or "oB" end},
   {"c", "ott", top("ott_mix"), {ott_mix = 0}},
   {"S", "spiral", top("spiral_mix"), {spiral_mix = 0}},
   {"G", "glitch", function() return c.gl_mix > 0 and c.gl_ratio end, {gl_ratio = 0}},
+  {"Q", "ws", top("ws_mix"), {ws_mix = 0}},
+  {"Y", "spec", function() return c.spec_freeze == 1 and 100 or c.spec_mix end, {spec_mix = 0, spec_freeze = 0}},
   {"T", "tape", function() return max(c.tape_mix == 2 and 25 or 0, c.shaper_mix, c.wobble_mix, c.reel_mix, c.genloss_mix) end, {tape_mix = 1, shaper_mix = 0, wobble_mix = 0, reel_mix = 0, genloss_mix = 0}},
   {"P", "prism", top("prism_mix"), {prism_mix = 0}},
   {"X", "shimmer", function() return c.sh_mix > 0 and c.sh_mix * (c.sh_mod == 2 and sh_lfo(now_t) or 1) end, {sh_mix = 0}},

@@ -72,17 +72,23 @@ D.FX = {
   {"spiral_mix", "spiral", 12, 15, 50, 0}, {"ott_mix", "ott", 12, 10, 50, 0}, {"reso_mix", "reso", 10, 10, 45, 0},
   {"sub_mix", "sub", 10, 10, 40, 0}, {"super_mix", "sub", 6, 10, 35, 0}, {"shaper_mix", "tape", 8, 5, 40, 0}, {"genloss_mix", "tape", 8, 10, 50, 0},
   {"gl_ratio", "glitch", 8, 10, 45, 0}, {"bc_mix", "bitcrush", 6, 5, 35, 0}, {"wf_mix", "wavefold", 6, 5, 35, 0},
-  {"ringmod_mix", "ringmod", 5, 5, 30, 0}
+  {"ringmod_mix", "ringmod", 5, 5, 30, 0},
+  {"ws_mix", "ws", 9, 20, 60, 0}, {"spec_mix", "spec", 9, 25, 70, 0},
+  {"dr_mix", "drive", 9, 15, 60, 0}, {"fz_mix", "fuzz", 6, 10, 45, 0}
 }
 
 D.FX_SET = {
   reverb = {{"rev_decay", 2, 6, exp = true}, {"rev_damp", 20, 45}, {"rev_pre", 0, 60}, {"rev_mdepth", 10, 60},
-    {"rev_mrate", 0.2, 1.5, exp = true}, {"rev_series", 0, 60}, {"rev_shim", 0, 70}, {"rev_pos", 20, 100}},
+    {"rev_mrate", 0.2, 1.5, exp = true}, {"rev_series", 0, 60}, {"rev_shim", 0, 70}, {"rev_pos", 20, 100}, {"rev_size", 40, 100}},
   delay = {{"d_ratio", pick = {4, 5, 6, 6, 6, 7, 8}}},
   halo = {{"halo_time", 0.3, 0.7, exp = true}, {"halo_fb", 25, 60}, {"halo_depth", 20, 70}, {"halo_rate", 0.15, 1.2, exp = true},
     {"halo_sat", 30, 85}, {"halo_tone", 2500, 6500, exp = true}, {"halo_lowcut", 20, 120}},
   shimmer = {{"sh_mod", chance = 30, on = 2, off = 1}},
-  prism = {{"prism_tone", 20, 90}, {"prism_ring", 0.2, 2.5, exp = true}},
+  prism = {{"prism_tone", 20, 90}, {"prism_color", 0, 100}, {"prism_crisp", 10, 80}, {"prism_motion", 10, 80}, {"prism_ring", 0.2, 2.5, exp = true}},
+  ws = {{"ws_size", 5, 90}, {"ws_repeat", 2, 12, int = true}, {"ws_shuffle", 0, 80}, {"ws_flip", 0, 70}, {"ws_pitch", 0, 70}, {"ws_skip", 0, 25}, {"ws_melt", 0, 90}, {"ws_grit", 0, 70}},
+  spec = {{"spec_blur", 10, 85}, {"spec_thin", 0, 85}, {"spec_scatter", 0, 90}},
+  drive = {{"dr_drive", 15, 90}, {"dr_tone", 30, 90}, {"dr_style", 0, 100}},
+  fuzz = {{"fz_gain", 20, 90}, {"fz_bias", 0, 85}, {"fz_sub", 0, 60}, {"fz_up", 0, 60}, {"fz_tone", 15, 85}},
   tape = {{"wobble_amp", 5, 50}, {"wobble_rpm", 30, 60}, {"flutter_amp", 10, 60}, {"flutter_freq", 3, 12, exp = true},
     {"flutter_var", 0.5, 4, exp = true}},
   chorus = {{"vibe_drift", 20, 80}},
@@ -91,7 +97,7 @@ D.FX_SET = {
   reso = {{"reso_decay", 0.3, 3, exp = true}, {"reso_root", pick = {28, 35, 40, 47, 52}}, {"reso_voicing", 1, 9, int = true}},
   ringmod = {{"ringmod_rate", 5, 1500, exp = true}, {"ringmod_sweep", 0, 60}},
   spiral = {{"spiral_div", 3, 7, int = true}, {"spiral_feedback", 20, 70}, {"spiral_rise", -100, 100},
-    {"spiral_glide", 0, 40}, {"spiral_span", 20, 80}, {"spiral_tone", 30, 80}},
+    {"spiral_glide", 0, 40}, {"spiral_span", 20, 80}, {"spiral_tone", 30, 80}, {"spiral_spin", 20, 80}},
   sub = {{"sub_detune", 30, 90}},
   glitch = {{"gl_min", 20, 100}, {"gl_max", 120, 400}, {"gl_stutters", 2, 8, int = true}, {"gl_rev", 0, 50},
     {"gl_pitch", 0, 40}, {"gl_gate", 50, 100}, {"gl_decay", 0, 40}}
@@ -179,7 +185,7 @@ local function value(s)
   return rnd(s[2], s[3])
 end
 
-local ORDER = {"reverb", "delay", "halo", "shimmer", "prism", "tape", "chorus", "bitcrush", "wavefold", "reso", "ringmod", "spiral", "sub", "glitch", "eq", "tone", "dimension"}
+local ORDER = {"reverb", "delay", "halo", "shimmer", "prism", "tape", "chorus", "bitcrush", "wavefold", "reso", "ringmod", "spiral", "sub", "glitch", "ws", "spec", "drive", "fuzz", "eq", "tone", "dimension"}
 function D.fx_settings(set, locked)
   for _, g in ipairs(ORDER) do
     local specs = D.FX_SET[g]
