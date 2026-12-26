@@ -1,7 +1,9 @@
 #pragma once
 #include "spiral.h"
+#include "limit.h"
+#include "bass.h"
 
-enum { F_CRUSH, F_RESO, F_EQ, F_FOLD, F_RING, F_SHAPE, F_DRIVE, F_FUZZ, F_GLITCH, F_WAVES, F_TAPE, F_REEL, F_WOB, F_LOSSG, F_SUB, F_SUPER, F_SPEC, F_REMAP, F_SHIM, F_PRISM, F_ROT, F_STCH, F_VIBE, F_DIM, F_HAAS, F_OTT, F_SPIRAL, F_HALO, F_DELAY, F_PLATE, F_BIB, F_CITY, F_GALAX, NFX };
+enum { F_CRUSH, F_RESO, F_EQ, F_FOLD, F_RING, F_SHAPE, F_DRIVE, F_FUZZ, F_GLITCH, F_WAVES, F_TAPE, F_REEL, F_WOB, F_LOSSG, F_SUB, F_SUPER, F_SPEC, F_REMAP, F_SHIM, F_PRISM, F_ROT, F_STCH, F_VIBE, F_DIM, F_HAAS, F_OTT, F_MAXI, F_SPIRAL, F_HALO, F_DELAY, F_PLATE, F_BIB, F_CITY, F_GALAX, F_BASS, F_LIM, NFX };
 
 struct Gate { Ramp r; float age; int on, dirty; };
 
@@ -78,6 +80,8 @@ struct Fx {
     int side;
     Tilt tl[2];
     Cut cut;
+    Limiter li;
+    Bass low;
 
     struct Crush { Lag rate; Noise1 nr, nm; float cnt, mp; f2 last; Svf lp; } cr;
     struct Reso { float f[5], dc, k[5]; f4 p[2], q[2], u[2], v[2], x[2], y[2]; int type; } re;
@@ -108,6 +112,7 @@ struct Fx {
     struct Vibe { float p, r; Ramp d[2]; } vi;
     struct Dim { Band f; Osc o[2]; Ramp d[3]; } di;
     struct Ott { Svf f[7]; float pw[4]; LagUD g[3]; Lag amt; Ramp a[3]; } ot;
+    struct Maxi { f2 s1, s2; float eh, em; Ramp hi, lo; } ma;
     Spiral sp;
     struct Halo { Pole s1, s2, s3, a, b; Dc da, db; f2 fa[NB], fb[NB]; Osc o; Lag t; Ramp d[4]; } ha;
     struct Delay { Svf hp, lp; f2 fb[NB]; Osc o[4]; Noise1 n1; Noise2 n2, n3, n4; float latch, am; LagUD dk; Lag t[2]; Ramp d[2], b[2], g; } de;
@@ -162,6 +167,7 @@ struct Fx {
         rng.s = 0x2545F491u ^ (uint32_t)(size_t)this;
         sx.setup(sxM, rng);
         rm.setup(k.sr);
+        low.setup(k.sr);
         down.setup(k.sr);
         up.setup(k.sr);
         top.setup(k.sr);
@@ -250,6 +256,7 @@ struct Fx {
         case F_VIBE: zero(vi); break;
         case F_DIM: zero(di); break;
         case F_OTT: zero(ot); break;
+        case F_MAXI: zero(ma); break;
         case F_SPIRAL: zero(sp); break;
         case F_HALO: zero(ha); break;
         case F_DELAY: zero(de); break;
@@ -257,6 +264,8 @@ struct Fx {
         case F_BIB: zero(bi); break;
         case F_CITY: zero(ci); break;
         case F_GALAX: zero(gx); break;
+        case F_BASS: low.fresh(); break;
+        case F_LIM: zero(li); break;
         }
     }
 
@@ -296,6 +305,7 @@ struct Fx {
     void dimension(f2* x);
     void haas(f2* x);
     void ott(f2* x);
+    void maxi(f2* x);
     void spiral(f2* x);
     void halo(f2* x);
     void delay(f2* x);
@@ -305,5 +315,7 @@ struct Fx {
     void galactic(f2* x, float mix);
     void deck(f2* x, int place);
     void width(f2* x);
+    void limit(f2* x);
+    void deep(f2* x, bool in);
     void next(f2* x);
 };

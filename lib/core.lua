@@ -19,6 +19,23 @@ function T.ratio(st) return 2 ^ (st / 12) end
 function T.db(a) return 20 * math.log(a, 10) end
 
 function T.rebuild() if _menu and _menu.rebuild_params then _menu.rebuild_params() end end
+function T.keep_row(f)
+  local m, P = _menu and _menu.m and _menu.m.PARAMS, params
+  local g = m and m.group and type(m.groupid) == "number" and m.groupid
+  local function rows()
+    local t = {}
+    for i = g + 1, g + P:get(g) do if P:visible(i) then t[#t + 1] = P.params[i] end end
+    return t
+  end
+  local cur = g and rows()[m.pos + 1]
+  f()
+  if cur then
+    local t = rows()
+    m.pos = math.max(math.min(m.pos, #t - 1), 0)
+    for k = 1, #t do if t[k] == cur then m.pos = k - 1 end end
+  end
+  T.rebuild()
+end
 function T.close_menu() if _menu and _menu.set_mode then _menu.set_mode(false) end end
 function T.menu() return _menu ~= nil and _menu.mode == true end
 

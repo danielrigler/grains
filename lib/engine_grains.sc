@@ -5,7 +5,7 @@ Engine_grains : CroneEngine {
 	*initClass {
 		vk = #[weight1, weight2, weight3, weight4, weight5, lrate1, lrate2, lrate3, lrate4, lrate5, lamp1, lamp2, lamp3, lamp4, lamp5, pq1, pq2, pq3, pq4, pq5,
 			pm, plag, rateSlew, revprob, panwidth, ampfloor, mrate, prate, cutoff, res, hpf, vamp, vampLag];
-		gk = #[report_rate, binaural, master, m_width, haas, rspeed,
+		gk = #[report_rate, binaural, master, limiter, m_width, haas, rspeed,
 			bc_mix, bc_mod, bc_rate, bc_bits,
 			reso_mix, reso_type, reso_decay, reso_f1, reso_f2, reso_f3, reso_f4, reso_f5,
 			eq_low, eq_mid, eq_high, tilt, tilt_pos, filter_pos, f_cut, f_res, f_hpf,
@@ -17,7 +17,7 @@ Engine_grains : CroneEngine {
 			tape_mix, tp_in, tp_tilt, tp_shape, tp_flut, tp_speed, tp_bias, tp_bump, tp_freq, tp_out, reel_mix, wobble_mix, wobble_amp, wobble_rpm, flutter_amp, flutter_freq, flutter_var, genloss_mix, tape_pos,
 			sub_mix, super_mix, sub_detune,
 			sh_mix, sh_mod, sh_oct, sh_pitchv, sh_lowpass, sh_hipass, sh_fbdelay, sh_fb,
-			prism_mix, prism_tone, prism_color, prism_crisp, prism_motion, prism_ring, stchorus_mix, vibe_mix, vibe_drift, dimension_mix, ott_mix,
+			prism_mix, prism_tone, prism_color, prism_crisp, prism_motion, prism_ring, stchorus_mix, vibe_mix, vibe_drift, dimension_mix, ott_mix, max_high, max_low, bass_mix, bass_note, bass_range, bass_growl, bass_punch, bass_length, bass_glide,
 			spiral_mix, spiral_bpm, spiral_div, spiral_feedback, spiral_rise, spiral_glide, spiral_span, spiral_tone, spiral_spin,
 			halo_mix, halo_time, halo_fb, halo_depth, halo_rate, halo_sat, halo_tone, halo_lowcut,
 			d_mix, d_time, d_ratio, d_fb, d_hpf, d_lpf, d_wrate, d_wdepth, d_stereo, d_duck,

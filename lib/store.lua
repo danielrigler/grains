@@ -71,14 +71,18 @@ local function save_preset(fn)
 end
 
 local FILL = {prog = 1, prog_sync = 2, prog_div = 18, prog_time = 8, prog_c1 = 2, prog_c2 = 7, prog_c3 = 5, prog_c4 = 6, prog_chance = 100, rec_lsrc = 1, super_mix = 0, prism_tone = 50, prism_color = 50, prism_crisp = 40, prism_motion = 30,
-  ws_mix = 0, ws_size = 45, ws_repeat = 6, ws_shuffle = 30, ws_flip = 25, ws_pitch = 35, ws_skip = 0, ws_melt = 30, ws_grit = 20, spec_mix = 0, spec_blur = 50, spec_thin = 40, spec_scatter = 30, remap_mix = 0, remap_stretch = -100, remap_center = 62,
+  ws_mix = 0, ws_size = 45, ws_repeat = 6, ws_shuffle = 30, ws_flip = 25, ws_pitch = 35, ws_skip = 0, ws_melt = 30, ws_grit = 20, spec_mix = 0, spec_blur = 50, spec_thin = 40, spec_scatter = 30, remap_mix = 0, remap_stretch = -100, remap_center = 62, max_high = 0, max_low = 0,
+  bass_mix = 0, bass_note = 1, bass_range = 34, bass_punch = 40, bass_growl = 40, bass_length = 30, bass_glide = 25,
   dr_mix = 0, dr_drive = 60, dr_tone = 65, dr_style = 40, fz_mix = 0, fz_gain = 60, fz_bias = 30, fz_sub = 0, fz_up = 0, fz_tone = 50, spiral_spin = 40,
-  roll_amt = 100, roll_time = 0, rev_pos = 100, rev_size = 100, tp_in = 8, tp_tilt = 60, tp_shape = 60, tp_flut = 60, tp_speed = 40, tp_bias = 57, tp_bump = 66, tp_freq = 60, tp_out = -4, filter_pos = 1, tilt_pos = 1, tape_pos = 1, reso_type = 1}
+  rev_pos = 100, rev_size = 100, tp_in = 8, tp_tilt = 60, tp_shape = 60, tp_flut = 60, tp_speed = 40, tp_bias = 57, tp_bump = 66, tp_freq = 60, tp_out = -4, filter_pos = 1, tilt_pos = 1, tape_pos = 1, reso_type = 1}
 local KIND = {2, 1, 3}
+local STICKY = {"lock_tune", "lock_motion", "lock_space", "lock_shape", "lock_voice", "lock_fx", "roll_amt", "roll_time"}
+local kept
 
 local function load_preset(fn)
   Undo.clear()
   Roll.cancel()
+  for _, id in ipairs(STICKY) do params:set(id, kept[id]) end
   local f = io.open(fn, "r")
   if f then
     local s = f:read("a")
@@ -87,7 +91,6 @@ local function load_preset(fn)
     local o = not s:find('"rev_kind"', 1, true) and s:match('"rev_type":%s*(%d+)')
     if o then params:set("rev_kind", KIND[tonumber(o)] or 2) end
   end
-  if params:get("fx_lockall") == 1 then T.fxprev = nil T.lock_all(true) end
   local t = read(fn .. EXT)
   if not t then return end
   Source.restore(t.v)
@@ -115,9 +118,7 @@ local function restore(t)
 end
 
 local PATH = norns.state.data .. "settings"
-local KEEP = {"auto_update", "rec_gain", "rec_max", "rec_norm", "rec_src", "rec_mon", "bounce_len", "bounce_xf", "rec_lnorm", "rec_mode", "rec_llen", "rec_lpre", "rec_lmon", "rec_lsrc", "source", "chunk", "src_norm", "rev_kind", "binaural",
-  "lock_tune", "lock_motion", "lock_space", "lock_shape", "lock_voice", "lock_fx"}
-local kept
+local KEEP = {"auto_update", "limiter", "rec_gain", "rec_max", "rec_norm", "rec_src", "rec_mon", "bounce_len", "bounce_xf", "rec_lnorm", "rec_mode", "rec_llen", "rec_lpre", "rec_lmon", "rec_lsrc", "source", "chunk", "src_norm", "rev_kind", "binaural"}
 
 function M.settings()
   if not kept then return end
@@ -131,15 +132,18 @@ end
 
 function M.init(first, last)
   local t = read(PATH) or {}
+  for _, p in ipairs(params.params) do if p.id and p.id:find("^lockfx_") then STICKY[#STICKY + 1] = p.id end end
+  for _, id in ipairs(STICKY) do KEEP[#KEEP + 1] = id params:set_save(id, false) end
   if t.rev_kind == nil and t.rev_type then t.rev_kind = KIND[t.rev_type] end
   for _, id in ipairs(KEEP) do if t[id] then params:set(id, t[id]) end end
   kept = t
+  M.settings()
   local P = params
   for k = first, last do
     local p = P.params[k]
     local id = p.id
     if id and p.t ~= P.tSEPARATOR and p.t ~= P.tGROUP and p.t ~= P.tTRIGGER and p.t ~= P.tTEXT and not SKIP[id]
-      and not id:find("^%dfile$") and not id:find("^do_") and not id:find("^rec_") and not id:find("^bounce_") and not id:find("^fxlock_") and not id:find("^roll_") then
+      and not id:find("^%dfile$") and not id:find("^do_") and not id:find("^rec_") and not id:find("^bounce_") and not id:find("^lockfx_") and not id:find("^roll_") and not id:find("^lock_%a%a") then
       ids[#ids + 1] = id
     end
   end

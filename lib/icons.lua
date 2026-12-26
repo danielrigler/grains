@@ -8,7 +8,7 @@ local GLYPH = {
   X = {"011101", "010111", "110101"}, D = {"110", "101", "110"}, R = {"111", "110", "101"},
   Z = {"01111", "01010", "11010"}, C = {"111", "100", "111"}, L = {"100", "100", "111"}, H = {"101", "111", "101"}, P = {"111", "111", "100"},
   V = {"001", "111", "111"}, J = {"1010", "0101", "1010"}, Q = {"1110", "1010", "1011"}, Y = {"010", "011", "111"}, N = {"111", "010", "111"},
-  oU = {"010", "101", "000"}, oD = {"000", "101", "010"}, oB = {"010", "101", "010"}
+  oU = {"010", "101", "000"}, oD = {"000", "101", "010"}, oB = {"010", "101", "010"}, ["+"] = {"010", "111", "010"}, _ = {"000", "111", "111"}
 }
 
 local objs = {}
@@ -74,9 +74,12 @@ local SPECS = {
   {"H", "halo", top("halo_mix"), {halo_mix = 0}},
   {"D", "delay", top("d_mix"), {d_mix = 0}},
   {"R", "reverb", function() return c.reverb_mix > -40 and (c.rev_freeze == 1 and 100 or (c.reverb_mix + 40) / 58 * 100) end, {reverb_mix = -40, rev_freeze = 0}},
+  {"+", "max", top("max_high", "max_low"), {max_high = 0, max_low = 0}},
+  {"_", "bass", top("bass_mix"), {bass_mix = 0}},
   {"Z", "dimension", function() return max(abs(c.m_width - 100), c.haas == 2 and 25 or 0, c.rspeed * 100) end, {m_width = 100, haas = 1, rspeed = 0}},
   {"C", "chorus", top("dimension_mix", "stchorus_mix", "vibe_mix"), {dimension_mix = 0, stchorus_mix = 0, vibe_mix = 0}}
 }
+for _, s in ipairs(SPECS) do s.lock = s[1] == "L" and "lockfx_lfo" or s[2] and "lockfx_" .. s[2] end
 local MODULATED = {B = "bc_mix", X = "sh_mix"}
 local function lit(s)
   local x = s[3]()
@@ -85,18 +88,25 @@ local function lit(s)
 end
 
 local AT = {{1, 2}, {2, 3}, {3, 2}, {2, 1}}
-local last, clk, beat, buf = -1, false, -1, {}
+local last, clk, beat, buf, held, phase = -1, false, -1, {}, false, false
 
 function F.tick(now)
-  if now - last >= 0.2 then last, now_t, clk = now, now, clocked()
+  local blink = now * 2 % 1 < 0.5
+  if now - last >= 0.2 or held and blink ~= phase then last, now_t, clk = now, now, clocked()
   elseif not clk or floor(clock.get_beats()) % 4 == beat then return false end
   beat = clk and floor(clock.get_beats()) % 4 or -1
   local width, n, at, show = -1, 0, AT[beat + 1] or AT[1], {}
+  held, phase = false, blink
   for _, s in ipairs(SPECS) do
     local x = lit(s)
     if x then
       local g = GLYPH[s[5] and s[5]() or s[1]]
-      show[#show + 1] = {g, x ~= true and 1 + floor(min(x, 100) * 0.14)}
+      local lv = x ~= true and 1 + floor(min(x, 100) * 0.14)
+      if s.lock and c[s.lock] == 2 then
+        held = true
+        if blink then lv = lv > 13 and lv - 2 or lv + 2 end
+      end
+      show[#show + 1] = {g, lv}
       width = width + #g[1] + 1
     end
   end

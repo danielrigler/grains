@@ -67,14 +67,14 @@ D.SHAPE = {
 D.FX_MAX = 4
 D.FX = {
   {"reverb_mix", "reverb", 45, -24, -6, -40}, {"d_mix", "delay", 40, 10, 45, 0}, {"halo_mix", "halo", 15, 30, 60, 0}, {"sh_mix", "shimmer", 20, 10, 40, 0}, {"prism_mix", "prism", 15, 25, 65, 0},
-  {"tape_mix", "tape", 15, 2, nil, 1}, {"reel_mix", "tape", 15, 10, 60, 0}, {"wobble_mix", "tape", 15, 10, 50, 0},
+  {"tape_mix", "tape", 15, 2, nil, 1}, {"reel_mix", "tape", 15, 5, 25, 0}, {"wobble_mix", "tape", 15, 10, 50, 0},
   {"dimension_mix", "chorus", 15, 20, 70, 0}, {"stchorus_mix", "chorus", 12, 20, 70, 0}, {"vibe_mix", "chorus", 12, 20, 70, 0},
-  {"spiral_mix", "spiral", 12, 15, 50, 0}, {"ott_mix", "ott", 12, 10, 50, 0}, {"reso_mix", "reso", 10, 10, 45, 0},
-  {"sub_mix", "sub", 10, 10, 40, 0}, {"super_mix", "sub", 6, 10, 35, 0}, {"shaper_mix", "tape", 8, 5, 40, 0}, {"genloss_mix", "tape", 8, 10, 50, 0},
-  {"gl_ratio", "glitch", 8, 10, 45, 0}, {"bc_mix", "bitcrush", 6, 5, 35, 0}, {"wf_mix", "wavefold", 6, 5, 35, 0},
+  {"spiral_mix", "spiral", 12, 15, 50, 0}, {"ott_mix", "ott", 12, 10, 50, 0}, {"max_high", "max", 10, 15, 50, 0}, {"max_low", "max", 8, 10, 45, 0}, {"reso_mix", "reso", 10, 10, 45, 0},
+  {"sub_mix", "sub", 10, 10, 40, 0}, {"super_mix", "sub", 6, 10, 35, 0}, {"shaper_mix", "tape", 8, 3, 9, 0}, {"genloss_mix", "tape", 8, 10, 50, 0},
+  {"bass_mix", "bass", 10, 10, 25, 0}, {"gl_ratio", "glitch", 8, 10, 45, 0}, {"bc_mix", "bitcrush", 6, 5, 35, 0}, {"wf_mix", "wavefold", 6, 5, 35, 0},
   {"ringmod_mix", "ringmod", 5, 5, 30, 0},
   {"ws_mix", "ws", 9, 20, 60, 0}, {"spec_mix", "spec", 9, 25, 70, 0}, {"remap_mix", "remap", 7, 25, 70, 0},
-  {"dr_mix", "drive", 9, 15, 60, 0}, {"fz_mix", "fuzz", 6, 10, 45, 0}
+  {"dr_mix", "drive", 9, 10, 30, 0}, {"fz_mix", "fuzz", 6, 8, 30, 0}
 }
 
 D.FX_SET = {
@@ -100,12 +100,13 @@ D.FX_SET = {
   spiral = {{"spiral_div", 3, 7, int = true}, {"spiral_feedback", 20, 70}, {"spiral_rise", -100, 100},
     {"spiral_glide", 0, 40}, {"spiral_span", 20, 80}, {"spiral_tone", 30, 80}, {"spiral_spin", 20, 80}},
   sub = {{"sub_detune", 30, 90}},
+  bass = {{"bass_range", 28, 45, int = true}, {"bass_punch", 0, 90}, {"bass_growl", 10, 85}, {"bass_length", 10, 60}, {"bass_glide", 0, 70}},
   glitch = {{"gl_min", 20, 100}, {"gl_max", 120, 400}, {"gl_stutters", 2, 8, int = true}, {"gl_rev", 0, 50},
     {"gl_pitch", 0, 40}, {"gl_gate", 50, 100}, {"gl_decay", 0, 40}}
 }
 
-D.FX_SET.eq = function(set)
-  local on = chance(25)
+D.FX_SET.eq = function(set, force)
+  local on = force or chance(25)
   local tilt = on and chance(50)
   local band = on and not tilt
   set("tilt", tilt and rnd(-0.4, 0.4) or 0)
@@ -114,8 +115,8 @@ D.FX_SET.eq = function(set)
   set("eq_high", band and rnd(-6, 6) or 0)
 end
 
-D.FX_SET.tone = function(set)
-  if chance(50) then
+D.FX_SET.tone = function(set, force)
+  if not force and chance(50) then
     set("cutoff", 20000) set("vhpf", 20)
   else
     local cut = pick(D.SPACE).cut
@@ -123,8 +124,8 @@ D.FX_SET.tone = function(set)
   end
 end
 
-D.FX_SET.dimension = function(set)
-  local on = chance(25)
+D.FX_SET.dimension = function(set, force)
+  local on = force or chance(25)
   set("m_width", on and rnd(60, 150) or 100)
   set("haas", on and chance(30) and 2 or 1)
   set("rspeed", on and chance(15) and rndexp(0.02, 0.3) or 0)
@@ -158,6 +159,8 @@ function D.tuning_rows(c)
   return rows
 end
 
+function D.reso(type) return type == 1 and rnd(3, 9) or rnd(10, 45) end
+
 function D.fx_roll(set, locked)
   local fx, n, order = D.FX, 0, {}
   for k = 1, #fx do order[k] = k end
@@ -186,7 +189,7 @@ local function value(s)
   return rnd(s[2], s[3])
 end
 
-local ORDER = {"reverb", "delay", "halo", "shimmer", "prism", "tape", "chorus", "bitcrush", "wavefold", "reso", "ringmod", "spiral", "sub", "glitch", "ws", "spec", "remap", "drive", "fuzz", "eq", "tone", "dimension"}
+local ORDER = {"reverb", "delay", "halo", "shimmer", "prism", "tape", "chorus", "bitcrush", "wavefold", "reso", "ringmod", "spiral", "sub", "bass", "glitch", "ws", "spec", "remap", "drive", "fuzz", "eq", "tone", "dimension"}
 function D.fx_settings(set, locked)
   for _, g in ipairs(ORDER) do
     local specs = D.FX_SET[g]
@@ -194,6 +197,20 @@ function D.fx_settings(set, locked)
       if type(specs) == "function" then specs(function(id, v) set(id, v, g) end) else for _, s in ipairs(specs) do set(s[1], value(s)) end end
     end
   end
+end
+
+local NO_MIX = {chorus = 3, sub = 2, ott = 1, max = 2, tape = 3}
+local DECK = {{"tp_tilt", 30, 85}, {"tp_shape", 30, 85}, {"tp_flut", 20, 90}, {"tp_speed", 15, 80}, {"tp_bias", 35, 75}, {"tp_bump", 30, 95}, {"tp_freq", 40, 120, exp = true}}
+function D.one(g, set)
+  local specs = D.FX_SET[g]
+  if type(specs) == "function" then specs(set, true) else for _, s in ipairs(specs or {}) do set(s[1], value(s)) end end
+  if g == "tape" then for _, s in ipairs(DECK) do set(s[1], value(s)) end end
+  if not NO_MIX[g] then return end
+  local t = {}
+  for _, f in ipairs(D.FX) do if f[2] == g then t[#t + 1] = f end end
+  for k = #t, 2, -1 do local j = random(k) t[k], t[j] = t[j], t[k] end
+  local on = random(NO_MIX[g])
+  for k, f in ipairs(t) do set(f[1], k > on and f[6] or f[5] and rnd(f[4], f[5]) or f[4]) end
 end
 
 local SHP, PSHP = {1, 1, 2, 2, 3, 4, 5, 6, 6, 7, 7, 8}, {1, 2, 6, 6, 7, 7}
@@ -207,11 +224,12 @@ D.LFO = {
     {"plfo_div", pick = {9, 12, 14, 16}}, {"plfo_freq", 0.1, 1, exp = true}}
 }
 
-function D.lfo_roll(set, skip)
-  for _, l in ipairs(D.LFO) do
+function D.lfo_roll(set, skip, force)
+  local must = force and random(skip and 2 or 3)
+  for k, l in ipairs(D.LFO) do
     local id = l[1]
     if id ~= skip then
-      local on = chance(l[2])
+      local on = k == must or chance(force and l[2] * 2 or l[2])
       if on then
         for _, s in ipairs(l[3]) do set(s[1], value(s)) end
         local s = params:get(id .. "_sync") == 2 and l[4] or l[5]

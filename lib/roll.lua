@@ -13,12 +13,30 @@ for i = 1, NV do EDGE[PID[i].bstart], EDGE[PID[i].bwidth] = true, true end
 local ids, val, grp, n = {}, {}, {}, 0
 local tw
 
-local function locked(g) return params:get("fxlock_" .. g) == 1 end
+local function locked(g) return params:get("lockfx_" .. g) == 2 end
 local function put(id, v, g)
   if val[id] == nil then n = n + 1 ids[n] = id end
   val[id], grp[id] = v, g
 end
 local function span(id, r, e) put(id, (e and Dice.rndexp or rnd)(r[1], r[2])) end
+
+local function delay(c)
+  local d = c.dly
+  if Sync.dly_synced() then put("d_div", random(3, 14)) end
+  span("d_time", d.time, true) span("d_fb", d.fb) span("d_lpf", d.lpf, true) span("d_hpf", d.hpf, true) span("d_stereo", d.stereo)
+  span("d_duck", d.duck) span("d_wrate", d.wrate) span("d_wdepth", d.wdepth)
+end
+local function shimmer(c)
+  local h = c.shm
+  put("sh_oct", random(h.oct[1], h.oct[2]))
+  span("sh_fb", h.fb) span("sh_pitchv", h.pitchv) span("sh_fbdelay", h.fbdelay) span("sh_lowpass", h.lpf, true) span("sh_hipass", h.hpf, true)
+end
+
+local function rolls(area) return params:get("lock_" .. area) == 1 end
+local function echoes(c)
+  if not locked("delay") then delay(c) end
+  if not locked("shimmer") then shimmer(c) end
+end
 
 local PARTS = {
   {"tune", function()
@@ -43,17 +61,7 @@ local PARTS = {
     local c = Dice.fresh(Dice.SPACE)
     span("panwidth", c.pan)
     span("variance", {0, 100})
-    if not locked("delay") then
-      local d = c.dly
-      if Sync.dly_synced() then put("d_div", random(3, 14)) end
-      span("d_time", d.time, true) span("d_fb", d.fb) span("d_lpf", d.lpf, true) span("d_hpf", d.hpf, true) span("d_stereo", d.stereo)
-      span("d_duck", d.duck) span("d_wrate", d.wrate) span("d_wdepth", d.wdepth)
-    end
-    if not locked("shimmer") then
-      local h = c.shm
-      put("sh_oct", random(h.oct[1], h.oct[2]))
-      span("sh_fb", h.fb) span("sh_pitchv", h.pitchv) span("sh_fbdelay", h.fbdelay) span("sh_lowpass", h.lpf, true) span("sh_hipass", h.hpf, true)
-    end
+    if rolls("fx") then echoes(c) end
   end},
   {"shape", function()
     local c = Dice.fresh(Dice.SHAPE)
@@ -68,6 +76,7 @@ local PARTS = {
     end
   end},
   {"fx", function()
+    if not rolls("space") then echoes(Dice.fresh(Dice.SPACE)) end
     Dice.fx_roll(put, locked)
     Dice.fx_settings(put, locked)
   end},
@@ -136,6 +145,12 @@ local function build(amt, glide)
     end
     mode[id] = m
   end
+  local kind, mix = P:get("reso_type"), P:get("reso_mix")
+  if (val.reso_mix or mix) > 0 then
+    local to = mode.reso_type and not (glide and mix > 0) and val.reso_type or kind
+    if to ~= kind or mode.reso_mix then put("reso_mix", Dice.reso(to)) end
+    if to ~= kind then mode.reso_mix = 1 end
+  end
   for k = 1, n do
     local id = ids[k]
     local m = mode[id]
@@ -195,6 +210,8 @@ local function build(amt, glide)
   return c
 end
 
+local function apply(c) for k = 1, c.n do local q = c[k] if q[8] then q[1]:set(q[3]) else q[1]:set_raw(q[3]) end end end
+
 local function reseed(dur) if M.amt >= 1 then Voices.reseed(true, dur) else Voices.reroll(false, M.amt, dur) end end
 
 local function start_glide(d)
@@ -218,10 +235,10 @@ function M.dice()
     T.dicing = true
     for _, x in ipairs(PARTS) do
       local id = x[1]
-      if id == "lfo" and not locked("lfo") or id ~= "lfo" and params:get("lock_" .. id) == 1 and not (id == "tune" and T.amt <= 0) then x[2]() end
+      if id == "lfo" and not locked("lfo") or id ~= "lfo" and rolls(id) and not (id == "tune" and T.amt <= 0) then x[2]() end
     end
     c = build(M.amt, dur > 0)
-    if dur <= 0 then for k = 1, c.n do local q = c[k] if q[8] then q[1]:set(q[3]) else q[1]:set_raw(q[3]) end end end
+    if dur <= 0 then apply(c) end
     T.dicing = false
     if dur <= 0 then reseed() end
   end)
@@ -230,6 +247,32 @@ function M.dice()
     start_glide(dur)
     reseed(dur)
   end
+end
+
+local function shown(c)
+  for k = 1, c.n do if params:visible(params.lookup[c[k][1].id]) then return true end end
+  return false
+end
+
+function M.one(g)
+  local dur, c = tw and 0 or M.dur, nil
+  Morph.gesture(function()
+    if g == "tone" then Voices.hold_locked() end
+    T.dicing = true
+    for _ = 1, 8 do
+      ids, val, grp, n = {}, {}, {}, 0
+      if g == "lfo" then Dice.lfo_roll(put, T.amt <= 0 and "plfo", true)
+      else
+        if g == "delay" then delay(Dice.pick(Dice.SPACE)) elseif g == "shimmer" then shimmer(Dice.pick(Dice.SPACE)) end
+        Dice.one(g, put)
+      end
+      c = build(M.amt, dur > 0)
+      if shown(c) then break end
+    end
+    if dur <= 0 then apply(c) end
+    T.dicing = false
+  end)
+  if dur > 0 then c.t0, c.d, tw = util.time(), dur, c end
 end
 
 function M.soft()

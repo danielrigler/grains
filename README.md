@@ -59,7 +59,7 @@ Pitch is relative to the source, so any sound works.
 
 | | |
 | --- | --- |
-| `E1` | Master volume (Morph while morph is on) |
+| `E1` | Master volume, up to +6 dB, starts at -20 dB (Morph while morph is on) |
 | `E2` / `E3` | Section start / width of the selected voice |
 | `K2` / `K3` | Select voice |
 | `K1+E1` | Density |
@@ -113,7 +113,7 @@ Made for a varibright 128 grid. toga and midigrid work too, if they are installe
 - Each voice shows its waveform. Dotted lines mark the section. The bar on the left line is the volume, the bar on the right line the pitch, up or down from the middle.
 - Each horizontal line is a layer with its loop range and playhead.
 - Corner marks mean locked, blinking layer ends mean frozen.
-- Small icons at the bottom right show the active effects, brighter means more.
+- Small icons at the bottom right show the active effects, brighter means more. The icon of a locked effect blinks slightly.
 
 ## samples
 
@@ -156,6 +156,8 @@ Memory is shared by all voices. With six voices each one can hold about 1:27 in 
 
 **Chord progressions:** `Progression` moves all voices through a set of chords, a random walk, or your own four steps (`custom`, then `Prog Step 1-4`). `Prog Time Base` and `Prog Every` set the pace in bars or seconds, `Prog Chance` how likely each change is. The chords follow the scale.
 
+`PARAMS > OTHER > Output Limiter` catches peaks at the very end, so loud sounds don't clip. It is ON by default, your choice is remembered and presets don't change it. It adds 4 ms of delay.
+
 `PARAMS > PER VOICE` has start, width, volume and pitch of every voice, handy for MIDI mapping.
 
 ## LFOs
@@ -166,7 +168,7 @@ Memory is shared by all voices. With six voices each one can hold about 1:27 in 
 - **Region LFO:** animates the sections. `Mode` `scan` moves them, `breathe` changes their width, `orbit` does both. `Spread` offsets the voices from each other.
 - **Pitch LFO:** `Mode` `smooth` is vibrato, `scale` steps through the scale. `Spread` offsets the voices here too.
 
-`Lock` keeps randomize away from the LFOs. It is on by default.
+`Lock Parameters` keeps randomize away from the LFOs. It is on by default.
 
 ## randomize
 
@@ -180,12 +182,14 @@ Memory is shared by all voices. With six voices each one can hold about 1:27 in 
 | `Roll Time` | Instant, or a glide of up to two minutes |
 | `tune` | Scale, tuning, spread and the notes of the layers |
 | `motion` | Energy, pitch change, slew, reverse, level floor |
-| `space` | Pan width, variance, the character of delay and shimmer |
+| `space` | Pan width, variance |
 | `shape` | Sections |
 | `voice` | Volume and pitch per voice |
 | `effects` | Which effects are on, and their settings |
 
-Set a part to `hold` to keep it. Every effect group also has its own `Lock`, and `OTHER > Lock All Effects` locks them all at once. At most four effects are switched on per roll. While a voice is locked, scale and tuning stay as they are.
+Set a part to `hold` to keep it. This menu and the effect locks are remembered: they stay the way you set them after a restart, and neither presets nor undo change them. At most four effects are switched on per roll. While a voice is locked, scale and tuning stay as they are.
+
+The LFOs and every effect group end with `RaNd0m1ze!` and `Lock Parameters`. `RaNd0m1ze!` gives that effect new settings and leaves its `Mix` alone. Tape, stereo, chorus, octaver, multiband and maximizer have no single `Mix`, so they get new amounts too. The line says `(locked)` while the effect is locked, then the trigger does nothing. `Lock Parameters` keeps randomize away from the effect.
 
 Undo and redo go back 10 steps and cover randomizing, reseeding, loading, volume and pitch moves, scale and spread, `Clear All`, and sections set on the grid.
 
@@ -225,7 +229,7 @@ The norns input monitor is off while grains is running.
 
 Active effects move to the top of `PARAMS`, followed by `Clear All`. All effects are off at `Mix` 0 and then use no CPU.
 
-**Order:** voices (with LPF and HPF) > bitcrush > resonate > EQ > tilt > wavefold > ringmod > shaper drive > drive > fuzz > glitch > wavesets > tape > octaver > spectral > remap > shimmer > prism > chorus > multiband > haas > spiral > halo > delay > reverb > rotation > width.
+**Order:** voices (with LPF and HPF) > bitcrush > resonate > EQ > tilt > wavefold > ringmod > shaper drive > drive > fuzz > glitch > wavesets > tape > octaver > spectral > remap > shimmer > prism > chorus > multiband > haas > spiral > halo > delay > reverb > maximizer > rotation > sub bass > width > limiter.
 
 `FILTER > Position` and `EQ > Tilt Position` can move the filter and the tilt EQ after multiband. That is still before spiral, halo, delay and reverb, so tails ring out when you close the filter.
 
@@ -256,7 +260,9 @@ Active effects move to the top of `PARAMS`, followed by `Clear All`. All effects
 - **BITCRUSH:** lowers sample `Rate` and `Bits`. `Mix Mod` lets the amount wander.
 - **WAVEFOLD:** folds the wave back on itself. `Drive` adds folds, `Symmetry` makes them lopsided.
 - **RINGMOD:** metallic to tremolo depending on `Freq`, `Sweep` keeps it moving.
+- **SUB BASS:** adds a deep, clean sub to almost any sound. It listens for the lowest clear note, plays it one or more octaves lower as a pure tone and follows the loudness of your sound. Bass that is already there is reinforced, not cancelled. `Note` can also hold one fixed note, which suits drums and noise. `Range` is the octave the sub plays in, `Punch` drops the pitch on every attack like a kick drum, `Growl` adds overtones so you also hear it on small speakers, `Length` is how long it rings, `Glide` how smoothly it moves between notes. It listens before delay and reverb, so the bass stays tight.
 - **MULTIBAND:** `Comp` is a three-band compressor that brings up quiet detail.
+- **MAXIMIZER:** clarity and punch in the style of the BBE Sonic Maximizer. It delays the lows by about 2 ms and the mids by 0.5 ms, so attacks come through first. `Process` lifts the highs by up to 12 dB, a bit less when the sound is already bright, `Lo Contour` lifts the bass by up to 10 dB. It adds level, so turn down if it gets too loud. Use `Lock Parameters` to keep your setting when you randomize.
 
 ### tape
 
@@ -284,9 +290,9 @@ Active effects move to the top of `PARAMS`, followed by `Clear All`. All effects
 
 ## presets
 
-Use the norns `PSET` menu. A preset stores all settings, the samples with their slices, layer positions, locks and both morph states. Save a live loop with `Save Live!` first, otherwise it is not part of the preset.
+Use the norns `PSET` menu. A preset stores all settings, the samples with their slices, layer positions, voice locks and both morph states. Save a live loop with `Save Live!` first, otherwise it is not part of the preset.
 
-Recording settings, folder, slice length, normalize, reverb type, binaural pan and the `hold` settings are remembered between sessions without a preset.
+Recording settings, folder, slice length, normalize, reverb type, binaural pan, the `RANDOMIZE` menu and the effect locks are remembered between sessions without a preset.
 
 ## performance
 
@@ -305,7 +311,7 @@ If you hear crackles, lower `Density` or turn off effects. Spectral, prism, rema
 - `lib/store.lua`, `undo.lua`: presets, settings, undo
 - `lib/installer.lua`: plugin install and updates
 - `lib/engine_grains.sc`: loads samples and passes values to the plugin
-- `lib/plugin/`: the DSP, one UGen in C++ (`layers.h` for voices and live input, `effects.h` for the effects, `transform.h` for Wavesets and Spectral, `remap.h` for Remap, `tuned.h` for the octaver and strings, `dirt.h` for Drive and Fuzz, `spiral.h` for Spiral). The key lists in `engine_grains.sc` are the source of `keys.h`, so run `./build.sh` after changing them or any C++ file. It needs the SuperCollider plugin headers and the `aarch64` and `armhf` cross compilers.
+- `lib/plugin/`: the DSP, one UGen in C++ (`layers.h` for voices and live input, `effects.h` for the effects, `transform.h` for Wavesets and Spectral, `bass.h` for Sub Bass, `remap.h` for Remap, `tuned.h` for the octaver and strings, `dirt.h` for Drive and Fuzz, `spiral.h` for Spiral). The key lists in `engine_grains.sc` are the source of `keys.h`, so run `./build.sh` after changing them or any C++ file. It needs the SuperCollider plugin headers and the `aarch64` and `armhf` cross compilers.
 
 ## credits
 

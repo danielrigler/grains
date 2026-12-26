@@ -22,7 +22,16 @@ local function tap(id, name, lo, hi, def, k, unit, a) params:add_taper(id, name,
 local function trig(id, name, f) params:add_binary(id, name, "trigger", 0) act(id, function(v) if v == 1 then f() end end) end
 local function flag(id, name, a) params:add_binary(id, name, "toggle", 0) act(id, a) end
 local function str(id, f) local p = params:lookup_param(id) p.string = function() return f(p:get()) end end
-local function lock(g, d) params:add_binary("fxlock_" .. g, "Lock", "toggle", d or 0) end
+local function tail(g, d)
+  params:add_separator("grains_sep_" .. g, " ")
+  trig("do_rnd_" .. g, d == 2 and "RaNd0m1ze! (locked)" or "RaNd0m1ze!", function()
+    if get("lockfx_" .. g) == 2 then return end
+    Undo.mark()
+    Roll.one(g)
+  end)
+  local go = params:lookup_param("do_rnd_" .. g)
+  opt("lockfx_" .. g, "Lock Parameters", OFFON, d, function(v) go.name = v == 2 and "RaNd0m1ze! (locked)" or "RaNd0m1ze!" end)
+end
 local function group(id, name, n) params:add_group("grains_" .. id, name, n) end
 local function whole(v) return fmt("%d%%", floor(v + 0.5)) end
 local function retune() T.retune = true end
@@ -85,19 +94,6 @@ local function rjust(name, val)
   return name .. string.rep(" ", px // 4) .. string.rep("\u{200A}", px % 4) .. val
 end
 
-function T.lock_all(on)
-  if on then
-    T.fxprev = {}
-    for _, p in ipairs(params.params) do
-      local id = p.id
-      if id and id:find("^fxlock_") and id ~= "fxlock_lfo" then T.fxprev[id] = p:get() params:set(id, 1) end
-    end
-  elseif T.fxprev then
-    for id, v in pairs(T.fxprev) do params:set(id, v) end
-    T.fxprev = nil
-  end
-end
-
 function M.setup()
   local HIDE = {"grains_tune", "level", "lseed", "morph_seed", "grains_hold", "source"}
   local first = #params.params + 1
@@ -151,7 +147,7 @@ function M.setup()
   str("prog_chance", function(v) return v >= 100 and "always" or whole(v) end)
   for k, d in ipairs({2, 7, 5, 6}) do opt("prog_c" .. k, "Prog Step " .. k, {"-", "I", "II", "III", "IV", "V", "VI", "VII"}, d, function() Prog.reset() end) end
 
-  group("lfo", "LFO", 24)
+  group("lfo", "LFO", 26)
   opt("vlfo", "Volume LFO", OFFON, 1, function(v)
     Sync.venable(v == 2)
     Shuffle.vol.step = Sync.von and 0.5 or 1
@@ -182,7 +178,7 @@ function M.setup()
   ctl("plfo_freq", "Free Cycle", 0.02, 10, "exp", 0, 0.5, "Hz", plfo)
   opt("plfo_sync", "Time Base", TB, 1, plfo_vis)
   num("plfo_div", "Division", 1, Sync.NDIV, Sync.DIV_BAR, Sync.pfmt, plfo)
-  lock("lfo", 1)
+  tail("lfo", 2)
 
   group("tune", "TUNING", 15)
   for i, d in ipairs({{14, 0, 0}, {8, -12, 4}, {3, 24, -18}, {6, 12, -8}, {4, -24, 2}}) do
@@ -201,7 +197,7 @@ function M.setup()
   end
   local function series_text(v) return v <= 0 and "parallel" or v >= 100 and "series" or whole(v) end
 
-  group("reverb", "REVERB", 13)
+  group("reverb", "REVERB", 15)
   opt("rev_kind", "Type", {"system", "dattorro", "bib", "cybercity", "galactic"}, 2, function() reverb() Sync.vis() T.store.settings() end)
   tap("reverb_mix", "Mix", -40, 18, -40, 0, "dB", reverb)
   str("reverb_mix", M.db)
@@ -220,9 +216,9 @@ function M.setup()
   pct("rev_size", "Size", 100)
   ctl("rev_series", "Delay > Reverb", 0, 100, "lin", 1, 25, "%", series("d_series"))
   str("rev_series", series_text)
-  lock("reverb")
+  tail("reverb")
 
-  group("delay", "DELAY", 14)
+  group("delay", "DELAY", 16)
   pct("d_mix", "Mix", 0)
   ctl("d_time", "Time", 0.02, 5, "exp", 0, 0.5, "s", Sync.dly_refresh)
   opt("d_sync", "Time Base", TB, 1, function() Sync.dly_refresh() Sync.vis() end)
@@ -238,9 +234,9 @@ function M.setup()
   pct("d_duck", "Ducking", 17)
   ctl("d_series", "Delay > Reverb", 0, 100, "lin", 1, 25, "%", series("rev_series"))
   str("d_series", series_text)
-  lock("delay")
+  tail("delay")
 
-  group("halo", "HALO", 11)
+  group("halo", "HALO", 13)
   pct("halo_mix", "Mix", 0)
   ctl("halo_time", "Time", 0.05, 2, "exp", 0, 0.48, "s", Sync.halo_refresh)
   str("halo_time", Sync.ms)
@@ -252,9 +248,9 @@ function M.setup()
   pct("halo_sat", "Saturation", 64)
   ctl("halo_tone", "Tone", 1000, 8750, "exp", 1, 4350, "Hz", true)
   ctl("halo_lowcut", "Low Cut", 0, 300, "lin", 1, 40, "Hz", true)
-  lock("halo")
+  tail("halo")
 
-  group("shimmer", "SHIMMER", 9)
+  group("shimmer", "SHIMMER", 11)
   pct("sh_mix", "Mix", 0)
   switch("sh_mod", "Mix Mod")
   opt("sh_oct", "Pitch Shift", {"-2 oct", "-1 oct", "0", "+1 oct", "+2 oct"}, 4, function(x) eng("sh_oct", 2.0 ^ (x - 3)) end)
@@ -263,36 +259,36 @@ function M.setup()
   ctl("sh_hipass", "HPF", 20, 20000, "exp", 1, 1400, "Hz", true)
   ctl("sh_fbdelay", "Delay", 0.01, 0.5, "lin", 0.01, 0.2, "s", true)
   pct("sh_fb", "Feedback", 20)
-  lock("shimmer")
+  tail("shimmer")
 
-  group("prism", "PRISM", 7)
+  group("prism", "PRISM", 9)
   pct("prism_mix", "Mix", 0)
   pct("prism_tone", "Tone", 50)
   pct("prism_color", "Color", 50)
   pct("prism_crisp", "Crisp", 40)
   pct("prism_motion", "Motion", 30)
   ctl("prism_ring", "Ring", 0.05, 4, "exp", 0, 1, "s", true)
-  lock("prism")
+  tail("prism")
 
-  group("drive", "DRIVE", 5)
+  group("drive", "DRIVE", 7)
   pct("dr_mix", "Mix", 0)
   pct("dr_drive", "Drive", 60)
   pct("dr_tone", "Tone", 65)
   pct("dr_style", "Style", 40)
-  lock("drive")
+  tail("drive")
 
-  group("fuzz", "FUZZ", 7)
+  group("fuzz", "FUZZ", 9)
   pct("fz_mix", "Mix", 0)
   pct("fz_gain", "Gain", 60)
   pct("fz_bias", "Bias", 30)
   pct("fz_sub", "Sub Octave", 0)
   pct("fz_up", "Octave Up", 0)
   pct("fz_tone", "Tone", 50)
-  lock("fuzz")
+  tail("fuzz")
 
-  group("tape", "TAPE", 21)
+  group("tape", "TAPE", 23)
   opt("tape_mix", "Tape Sim", OFFON, 1, function(v) eng("tape_mix", v - 1) Sync.vis() end)
-  ctl("tp_in", "Tape Input", -24, 12, "lin", 0.5, 8, "dB", function(v) eng("tp_in", 10 ^ (v / 20)) end)
+  ctl("tp_in", "Tape Input", -24, 12, "lin", 0.5, 4, "dB", function(v) eng("tp_in", 10 ^ (v / 20)) end)
   pct("tp_tilt", "Tape Tilt", 60)
   pct("tp_shape", "Tape Shape", 60)
   pct("tp_flut", "Tape Flutter", 60)
@@ -300,7 +296,7 @@ function M.setup()
   pct("tp_bias", "Tape Bias", 57)
   pct("tp_bump", "Head Bump", 66)
   ctl("tp_freq", "Head Freq", 25, 200, "exp", 1, 60, "Hz", true)
-  ctl("tp_out", "Tape Output", -24, 6, "lin", 0.5, -4, "dB", function(v) eng("tp_out", 10 ^ (v / 20)) end)
+  ctl("tp_out", "Tape Output", -24, 6, "lin", 0.5, -3, "dB", function(v) eng("tp_out", 10 ^ (v / 20)) end)
   pct("reel_mix", "Saturation", 0)
   pct("shaper_mix", "Shaper Drive", 0)
   local wobbly
@@ -315,17 +311,17 @@ function M.setup()
   ctl("flutter_var", "Flutter Var", 0.1, 10, "lin", 0.01, 2, "Hz", true)
   pct("genloss_mix", "More Tape", 0)
   switch("tape_pos", "Position", {"before reverb", "after reverb"})
-  lock("tape")
+  tail("tape")
 
-  group("dimension", "STEREO", 5)
+  group("dimension", "STEREO", 7)
   ctl("m_width", "Width", 0, 200, "lin", 1, 100, "%", 0.01)
   switch("haas", "Haas Effect")
   switch("binaural", "Binaural Pan")
   tap("rspeed", "Rotation", 0, 1, 0, 1, "Hz", true)
   str("rspeed", function(v) return v <= 0 and "OFF" or fmt(v < 0.1 and "%.3f Hz" or "%.2f Hz", v) end)
-  lock("dimension")
+  tail("dimension")
 
-  group("chorus", "CHORUS", 5)
+  group("chorus", "CHORUS", 7)
   pct("dimension_mix", "Dimension", 0)
   pct("stchorus_mix", "Stereo Chorus", 0)
   local vibing
@@ -334,16 +330,16 @@ function M.setup()
     if v > 0 ~= vibing then vibing = v > 0 Sync.vis() end
   end)
   pct("vibe_drift", "Vibe Drift", 50)
-  lock("chorus")
+  tail("chorus")
 
   local POS = {"before effects", "after effects"}
-  group("eq", "EQ", 6)
+  group("eq", "EQ", 8)
   for _, b in ipairs({{"eq_low", "Bass"}, {"eq_mid", "Mid"}, {"eq_high", "Treble"}}) do ctl(b[1], b[2], -40, 40, "lin", 0.5, 0, "dB", true, 0.00625) end
   ctl("tilt", "Tilt", -1, 1, "lin", 0.01, 0, "", 12)
   switch("tilt_pos", "Tilt Position", POS)
-  lock("eq")
+  tail("eq")
 
-  group("tone", "FILTER", 5)
+  group("tone", "FILTER", 7)
   ctl("cutoff", "LPF", 20, 20000, "exp", 1, 20000, "Hz")
   ctl("res", "Resonance", 0, 100, "lin", 1, 20, "%")
   ctl("vhpf", "HPF", 20, 800, "exp", 1, 20, "hz")
@@ -352,36 +348,36 @@ function M.setup()
     eng("filter_pos", v - 1)
     Voices.push_all()
   end)
-  lock("tone")
+  tail("tone")
 
-  group("bitcrush", "BITCRUSH", 5)
+  group("bitcrush", "BITCRUSH", 7)
   pct("bc_mix", "Mix", 0)
   switch("bc_mod", "Mix Mod")
   tap("bc_rate", "Rate", 1, 48000, 4500, 3, "Hz", true)
   tap("bc_bits", "Bits", 1, 24, 14, 1, "", true)
-  lock("bitcrush")
+  tail("bitcrush")
 
-  group("wavefold", "WAVEFOLD", 4)
+  group("wavefold", "WAVEFOLD", 6)
   pct("wf_mix", "Mix", 0)
   pct("wf_drive", "Drive", 75)
   pct("wf_sym", "Symmetry", 0)
-  lock("wavefold")
+  tail("wavefold")
 
-  group("reso", "RESONATE", 6)
+  group("reso", "RESONATE", 8)
   pct("reso_mix", "Mix", 0, function(v) eng("reso_mix", v * 0.01) Prog.reso() end)
   switch("reso_type", "Type", {"sines", "strings"})
   ctl("reso_decay", "Decay", 0.01, 5, "exp", 0, 2, "s", true)
   num("reso_root", "Root", 24, 128, 28, function() return MusicUtil.note_num_to_name(floor(Prog.root()), true) end, Prog.reso)
   opt("reso_voicing", "Voicing", {"5th+oct", "fifths", "major", "minor", "maj7", "min7", "harmonic", "octaves", "scale"}, 9, Prog.reso)
-  lock("reso")
+  tail("reso")
 
-  group("ringmod", "RINGMOD", 4)
+  group("ringmod", "RINGMOD", 6)
   pct("ringmod_mix", "Mix", 0)
   ctl("ringmod_rate", "Freq", 0.1, 4000, "exp", 0, 800, "Hz", true)
   pct("ringmod_sweep", "Sweep", 30)
-  lock("ringmod")
+  tail("ringmod")
 
-  group("spiral", "SPIRAL", 9)
+  group("spiral", "SPIRAL", 11)
   pct("spiral_mix", "Mix", 0)
   local DIV = {0.125, 1 / 6, 0.25, 1 / 3, 0.5, 0.75, 1, 1.5}
   opt("spiral_div", "Division", {"1/32", "1/16T", "1/16", "1/8T", "1/8", "1/8.", "1/4", "1/4."}, 5, function(v) eng("spiral_bpm", clock.get_tempo()) eng("spiral_div", DIV[v]) end)
@@ -393,19 +389,35 @@ function M.setup()
   pct("spiral_tone", "Tone", 50)
   pct("spiral_spin", "Spin", 40)
   clock.tempo_change_handler = function(bpm) eng("spiral_bpm", bpm) end
-  lock("spiral")
+  tail("spiral")
 
-  group("sub", "OCTAVER", 4)
+  group("sub", "OCTAVER", 6)
   pct("super_mix", "Up", 0)
   pct("sub_mix", "Down", 0)
   pct("sub_detune", "Detune", 65)
-  lock("sub")
+  tail("sub")
 
-  group("ott", "MULTIBAND", 2)
+  group("bass", "SUB BASS", 10)
+  pct("bass_mix", "Mix", 0)
+  switch("bass_note", "Note", {"follow", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"})
+  ctl("bass_range", "Range", 25, 60, "lin", 1, 34, "Hz", true)
+  str("bass_range", function(v) return fmt("%d-%d Hz", floor(v + 0.5), floor(v * 2 + 0.5)) end)
+  pct("bass_punch", "Punch", 40)
+  pct("bass_growl", "Growl", 40)
+  pct("bass_length", "Length", 30)
+  pct("bass_glide", "Glide", 25)
+  tail("bass")
+
+  group("ott", "MULTIBAND", 4)
   pct("ott_mix", "Comp", 0)
-  lock("ott")
+  tail("ott")
 
-  group("ws", "WAVESETS", 10)
+  group("max", "MAXIMIZER", 5)
+  pct("max_high", "Process", 0)
+  pct("max_low", "Lo Contour", 0)
+  tail("max")
+
+  group("ws", "WAVESETS", 12)
   pct("ws_mix", "Mix", 0)
   pct("ws_size", "Size", 45)
   num("ws_repeat", "Repeat", 1, 16, 6, nil, true)
@@ -415,9 +427,9 @@ function M.setup()
   pct("ws_skip", "Skip", 0)
   pct("ws_melt", "Melt", 30)
   pct("ws_grit", "Grit", 20)
-  lock("ws")
+  tail("ws")
 
-  group("spec", "SPECTRAL", 6)
+  group("spec", "SPECTRAL", 8)
   pct("spec_mix", "Mix", 0, function(v)
     eng("spec_mix", v * 0.01)
     if v <= 0 and get("spec_freeze") == 1 then params:set("spec_freeze", 0) end
@@ -430,9 +442,9 @@ function M.setup()
     eng("spec_freeze", v)
   end)
   params:set_save("spec_freeze", false)
-  lock("spec")
+  tail("spec")
 
-  group("remap", "REMAP", 4)
+  group("remap", "REMAP", 6)
   pct("remap_mix", "Mix", 0)
   ctl("remap_stretch", "Stretch", -200, 200, "lin", 1, -100, "%", 0.01)
   str("remap_stretch", function(v) return ({[-100] = "mirror", [0] = "one note", [100] = "normal"})[floor(v + 0.5)] or fmt("%d %%", floor(v + 0.5)) end)
@@ -441,9 +453,9 @@ function M.setup()
     local note, a = MusicUtil.note_num_to_name, floor(v + 0.25)
     return v - a < 0.25 and note(a, true) or note(a, true) .. "/" .. note(a + 1, true)
   end)
-  lock("remap")
+  tail("remap")
 
-  group("glitch", "GLITCH", 10)
+  group("glitch", "GLITCH", 12)
   pct("gl_ratio", "Glitch", 0, function(v) eng("gl_ratio", (v * 0.01) ^ 2) end)
   pct("gl_mix", "Mix", 100)
   ctl("gl_min", "Min Length", 10, 500, "lin", 1, 75, "ms", 0.001)
@@ -453,26 +465,13 @@ function M.setup()
   pct("gl_pitch", "Pitch Chance", 0)
   ctl("gl_gate", "Gate", 5, 100, "lin", 1, 100, "%", 0.01)
   pct("gl_decay", "Decay", 0)
-  lock("glitch")
+  tail("glitch")
   Menu.close(split)
-  for _, id in ipairs({"d_mix", "halo_mix", "prism_mix", "ws_mix", "spec_mix", "remap_mix", "sh_mix", "dr_mix", "fz_mix", "reel_mix", "shaper_mix", "wobble_mix", "genloss_mix", "dimension_mix", "stchorus_mix", "vibe_mix", "bc_mix", "wf_mix", "reso_mix", "ringmod_mix", "spiral_mix", "sub_mix", "super_mix", "ott_mix", "gl_ratio", "gl_mix"}) do
+  for _, id in ipairs({"d_mix", "halo_mix", "prism_mix", "ws_mix", "spec_mix", "remap_mix", "sh_mix", "dr_mix", "fz_mix", "reel_mix", "shaper_mix", "wobble_mix", "genloss_mix", "dimension_mix", "stchorus_mix", "vibe_mix", "bc_mix", "wf_mix", "reso_mix", "ringmod_mix", "spiral_mix", "sub_mix", "super_mix", "bass_mix", "ott_mix", "max_high", "max_low", "gl_ratio", "gl_mix"}) do
     local p = params:lookup_param(id)
     local s = p.string
     p.string = function(q) return q:get() <= 0 and "OFF" or s(q) end
   end
-
-  group("gen", "RANDOMIZE", 13)
-  trig("do_dice", "Randomize!", function() Undo.mark() Roll.dice() end)
-  trig("do_reseed", "Reseed Voices", function() Undo.mark() Roll.soft() end)
-  trig("do_undo", "Undo", M.undo)
-  trig("do_redo", "Redo", M.redo)
-  ctl("roll_amt", "Roll Amount", 1, 100, "lin", 1, 100, "%", function(v) Roll.amt = v * 0.01 end)
-  str("roll_amt", function(v) return v >= 100 and "full" or whole(v) end)
-  tap("roll_time", "Roll Time", 0, 120, 0, 4, "s", function(v) Roll.dur = v < 0.05 and 0 or v end)
-  str("roll_time", function(v) return v < 0.05 and "instant" or v < 60 and fmt("%.1f s", v) or fmt("%d:%02d", floor(v / 60), floor(v % 60)) end)
-  num("lseed", "layer order", 1, 9999, 1, nil, function() T.redeal, T.dirty = true, true end)
-  for _, k in ipairs({"tune", "motion", "space", "shape", "voice"}) do opt("lock_" .. k, k, {"roll", "hold"}) end
-  opt("lock_fx", "effects", {"roll", "hold"})
 
   group("bounds", "PER VOICE", NV * 4)
   for i = 1, NV do
@@ -577,14 +576,28 @@ function M.setup()
       if also then also(v) end
     end)
   end
+  group("gen", "RANDOMIZE", 14)
+  trig("do_dice", "RaNd0m1ze!", function() Undo.mark() Roll.dice() end)
+  trig("do_reseed", "Reseed Voices", function() Undo.mark() Roll.soft() end)
+  trig("do_undo", "UNDO", M.undo)
+  trig("do_redo", "REDO", M.redo)
+  ctl("roll_amt", "Roll Amount", 1, 100, "lin", 1, 100, "%", function(v) Roll.amt = v * 0.01 end)
+  str("roll_amt", function(v) return v >= 100 and "full" or whole(v) end)
+  tap("roll_time", "Roll Time", 0, 120, 0, 4, "s", function(v) Roll.dur = v < 0.05 and 0 or v end)
+  str("roll_time", function(v) return v < 0.05 and "instant" or v < 60 and fmt("%.1f s", v) or fmt("%d:%02d", floor(v / 60), floor(v % 60)) end)
+  num("lseed", "layer order", 1, 9999, 1, nil, function() T.redeal, T.dirty = true, true end)
+  params:add_separator("grains_sep_gen", " ")
+  for _, k in ipairs({"tune", "motion", "space", "shape", "voice"}) do opt("lock_" .. k, k, {"roll", "hold"}) end
+  opt("lock_fx", "effects", {"roll", "hold"})
+
   local last = #params.params
 
   group("other", "OTHER", 3)
+  switch("limiter", "Output Limiter", nil, 2)
   trig("do_update", "Check for Updates", function() T.close_menu() T.installer.check(true) end)
   opt("auto_update", "Auto Update Check", OFFON, 1)
+  params:set_save("limiter", false)
   params:set_save("auto_update", false)
-  flag("fx_lockall", "Lock All Effects", function(v) T.lock_all(v == 1) end)
-  params:set_save("fx_lockall", false)
   for _, id in ipairs(HIDE) do params:hide(id) end
   return first, last
 end

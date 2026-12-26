@@ -1,7 +1,7 @@
 --
 --
 --
---          grains v0.60
+--          grains v0.73
 --           @dddstudio
 --
 --
@@ -102,6 +102,7 @@ local function frame()
   if next(Source.pending) then Source.flush() end
   T.tick = T.tick + 1
   local n = T.tick
+  if n % T.FPS == 0 then T.store.settings() end
   if n == T.FPS * 10 and params:get("auto_update") == 2 then Installer.check() end
   Sync.ptick(now)
   if n % 2 == 0 then

@@ -310,7 +310,7 @@ local function vis(on, ...)
   for _, id in ipairs({...}) do if on then params:show(id) else params:hide(id) end end
 end
 
-function S.vis()
+local function show_all()
   local rt, d, h, on, v, r, p = pv("rev_kind"), DLY.synced(), HALO.synced(), S.mo_on(), S.von, S.ron, S.pon
   local m = on and S.mo_synced()
   vis(rt ~= 1, "rev_freeze", "rev_series", "d_series", "rev_decay", "rev_pre")
@@ -333,8 +333,9 @@ function S.vis()
   local cu = pg == PP.prog.count
   vis(pg > 1, "prog_sync") vis(pg > 1 and pc, "prog_div") vis(pg > 1 and not pc, "prog_time") vis(cu, "prog_c1", "prog_c2", "prog_c3", "prog_c4")
   vis(pg > 1, "prog_chance")
-  T.rebuild()
 end
+
+function S.vis() T.keep_row(show_all) end
 
 local last_t, last_bs = nil, nil
 

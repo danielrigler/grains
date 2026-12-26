@@ -120,7 +120,7 @@ function M.key(n, z)
   if z == 0 then Keys.release(n) elseif Rec.state then Rec.key(n) else Keys.press(n) end
 end
 
-local OUT = {"^morph", "^prog", "^[vrp]lfo", "^do_", "^lock_", "^freeze", "^rec_", "^bounce_", "^roll_"}
+local OUT = {"^lockfx_", "^morph", "^prog", "^[vrp]lfo", "^do_", "^lock_", "^freeze", "^rec_", "^bounce_", "^roll_"}
 local FIXED = {source = true, src_norm = true, rev_freeze = true, spec_freeze = true, chunk = true, lseed = true, level = true, rev_kind = true, d_series = true, binaural = true, filter_pos = true, tilt_pos = true, tape_pos = true, reso_type = true}
 local function fixed(id)
   if FIXED[id] then return true end

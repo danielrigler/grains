@@ -557,6 +557,28 @@ void Fx::prism(f2* x) {
     EACH2 st(x + j, ld(x + j) + ld(w + j) * h());
 }
 
+void Fx::maxi(f2* x) {
+    const float hi = G[G_max_high], lo = G[G_max_low];
+    if (!open(F_MAXI, hi > 0 || lo > 0 ? 1 : 0)) return;
+    const float a = PI1 * 150 * k.isr, b = PI1 * 1200 * k.isr, a1 = 1 + a, d = 1 / (1 + a1 * b), c = 1 - expf(-30 * k.dt);
+    ma.hi.to(exp2f(2 * hi / (1 + .35f * sqrtf(ma.eh / (ma.em + 1e-9f)))) - 1, .1f, k);
+    ma.lo.to(exp2f(1.66f * lo) - 1, .1f, k);
+    const Ramp& r = gate[F_MAXI].r;
+    const f2 dg = dup(r.d(n)), dh = dup(ma.hi.d(n)), dl = dup(ma.lo.d(n));
+    f2 g = dup(r.a), h = dup(ma.hi.a), l = dup(ma.lo.a), s1 = ma.s1, s2 = ma.s2, eh = dup(0), em = eh;
+    EACH {
+        const f2 high = (x[j] - a1 * s2 - s1) * d, u = b * high, mid = u + s2, v = a * mid, low = v + s1;
+        s2 = mid + u;
+        s1 = low + v;
+        eh += high * high;
+        em += mid * mid;
+        x[j] += (h * high - 2 * mid + l * low) * g;
+        g += dg; h += dh; l += dl;
+    }
+    ma.s1 = s1; ma.s2 = s2;
+    ma.eh += (sum(eh) / n - ma.eh) * c;
+    ma.em += (sum(em) / n - ma.em) * c;
+}
 void Fx::rotate(f2* x) {
     const float s = G[G_rspeed];
     if (!open(F_ROT, s > 0 ? 1 : 0)) return;
@@ -1105,6 +1127,22 @@ void Fx::width(f2* x) {
     EACH2 { const f4 v = ld(x + j), m = (v + cross(v)) * .5f; st(x + j, m + (v - m) * g()); }
 }
 
+void Fx::deep(f2* x, bool in) {
+    const Bass::Set s = {G[G_bass_note], greater(G[G_bass_range], 20), G[G_bass_growl], G[G_bass_punch], G[G_bass_length], G[G_bass_glide]};
+    const Gate& g = gate[F_BASS];
+    if (in) { if (open(F_BASS, G[G_bass_mix])) low.feed(x, s, k, n); }
+    else if (g.on) low.play(x, s, g.r.a, g.r.b, level.b, k, n);
+}
+
+void Fx::limit(f2* x) {
+    if (!open(F_LIM, G[G_limiter])) return;
+    if (gate[F_LIM].r.a > .99999f && gate[F_LIM].r.b > .99999f) return li.run(x, n, k);
+    f2 w[NB];
+    memcpy(w, x, sizeof w);
+    li.run(w, n, k);
+    mix(F_LIM, x, w);
+}
+
 void Fx::deck(f2* x, int place) {
     const int want = G[G_tape_pos] > 0;
     if (!place) {
@@ -1126,6 +1164,7 @@ void Fx::next(f2* x) {
     const bool f = G[G_filter_pos] > 0;
     cut.run(x, n, f ? G[G_f_cut] : 2e4f, G[G_f_res], f ? G[G_f_hpf] : 20, k);
     haas(x);
+    deep(x, true);
     level.to(G[G_master], .05f, k);
     gain(x, level.a, level.d(n), n);
     zero(dly);
@@ -1133,6 +1172,6 @@ void Fx::next(f2* x) {
     const int s = (int)G[G_rev_sel];
     const float m = G[G_rev_mix];
     plate(x, s == 0 ? m : 0); bib(x, s == 1 ? m : 0); city(x, s == 2 ? m : 0); galactic(x, s == 3 ? m : 0);
-    deck(x, 1); rotate(x);
+    deck(x, 1); maxi(x); rotate(x); deep(x, false);
     t += n;
 }
