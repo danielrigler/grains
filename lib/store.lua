@@ -77,12 +77,13 @@ local FILL = {prog = 1, prog_sync = 2, prog_div = 18, prog_time = 8, prog_c1 = 2
   rev_pos = 100, rev_size = 100, tp_in = 8, tp_tilt = 60, tp_shape = 60, tp_flut = 60, tp_speed = 40, tp_bias = 57, tp_bump = 66, tp_freq = 60, tp_out = -4, filter_pos = 1, tilt_pos = 1, tape_pos = 1, reso_type = 1}
 local KIND = {2, 1, 3}
 local STICKY = {"lock_tune", "lock_motion", "lock_space", "lock_shape", "lock_voice", "lock_fx", "roll_amt", "roll_time"}
-local kept
+local LOCKS, kept, held = {}, nil, {}
 
 local function load_preset(fn)
   Undo.clear()
   Roll.cancel()
   for _, id in ipairs(STICKY) do params:set(id, kept[id]) end
+  for _, id in ipairs(LOCKS) do params:set(id, held[id]) end
   local f = io.open(fn, "r")
   if f then
     local s = f:read("a")
@@ -128,11 +129,12 @@ function M.settings()
     diff = diff or t[id] ~= kept[id]
   end
   if diff then write(PATH, t) kept = t end
+  for _, id in ipairs(LOCKS) do held[id] = params:get(id) end
 end
 
 function M.init(first, last)
   local t = read(PATH) or {}
-  for _, p in ipairs(params.params) do if p.id and p.id:find("^lockfx_") then STICKY[#STICKY + 1] = p.id end end
+  for _, p in ipairs(params.params) do if p.id and p.id:find("^lockfx_") then LOCKS[#LOCKS + 1] = p.id params:set_save(p.id, false) end end
   for _, id in ipairs(STICKY) do KEEP[#KEEP + 1] = id params:set_save(id, false) end
   if t.rev_kind == nil and t.rev_type then t.rev_kind = KIND[t.rev_type] end
   for _, id in ipairs(KEEP) do if t[id] then params:set(id, t[id]) end end

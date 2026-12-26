@@ -187,7 +187,7 @@ Memory is shared by all voices. With six voices each one can hold about 1:27 in 
 | `voice` | Volume and pitch per voice |
 | `effects` | Which effects are on, and their settings |
 
-Set a part to `hold` to keep it. This menu and the effect locks are remembered: they stay the way you set them after a restart, and neither presets nor undo change them. At most four effects are switched on per roll. While a voice is locked, scale and tuning stay as they are.
+Set a part to `hold` to keep it. This menu is remembered: it stays the way you set it after a restart. Effect locks go back to their defaults when you restart. Neither presets nor undo change this menu or the locks. At most four effects are switched on per roll. While a voice is locked, scale and tuning stay as they are.
 
 The LFOs and every effect group end with `RaNd0m1ze!` and `Lock Parameters`. `RaNd0m1ze!` gives that effect new settings and leaves its `Mix` alone. Tape, stereo, chorus, octaver, multiband and maximizer have no single `Mix`, so they get new amounts too. The line says `(locked)` while the effect is locked, then the trigger does nothing. `Lock Parameters` keeps randomize away from the effect.
 
@@ -292,7 +292,7 @@ Active effects move to the top of `PARAMS`, followed by `Clear All`. All effects
 
 Use the norns `PSET` menu. A preset stores all settings, the samples with their slices, layer positions, voice locks and both morph states. Save a live loop with `Save Live!` first, otherwise it is not part of the preset.
 
-Recording settings, folder, slice length, normalize, reverb type, binaural pan, the `RANDOMIZE` menu and the effect locks are remembered between sessions without a preset.
+Recording settings, folder, slice length, normalize, reverb type, binaural pan, and the `RANDOMIZE` menu are remembered between sessions without a preset.
 
 ## performance
 
