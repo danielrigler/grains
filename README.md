@@ -21,7 +21,7 @@ Six-voice granular sample player for [monome norns](https://monome.org/docs/norn
 - loop recording and resampling back into a voice
 - optional grid
 
-**Contents:** [install](#install) · [quick start](#quick-start) · [how it works](#how-it-works) · [controls](#controls) · [grid](#grid) · [screen](#screen) · [samples](#samples) · [voices](#voices) · [LFOs](#lfos) · [randomize](#randomize) · [morph](#morph) · [recording](#recording) · [effects](#effects) · [presets](#presets) · [performance](#performance) · [structure](#structure)
+**Contents:** [install](#install) · [quick start](#quick-start) · [how it works](#how-it-works) · [controls](#controls) · [grid](#grid) · [screen](#screen) · [samples](#samples) · [voices](#voices) · [LFOs](#lfos) · [randomize](#randomize) · [morph](#morph) · [recording](#recording) · [effects](#effects) · [presets](#presets) · [performance](#performance)
 
 ## install
 
@@ -297,21 +297,6 @@ Recording settings, folder, slice length, normalize, reverb type, binaural pan, 
 ## performance
 
 If you hear crackles, lower `Density` or turn off effects. Spectral, prism, remap, the cybercity reverb and tape sim need the most.
-
-## structure
-
-- `grains.lua`: startup, screen loop, engine messages
-- `lib/core.lua`: shared state, values queued for the engine
-- `lib/params.lua`, `fxmenu.lua`: all parameters, active effects on top of the menu
-- `lib/control.lua`, `keys.lua`, `gridui.lua`: encoders, key combos, grid
-- `lib/voices.lua`, `scale.lua`, `pit.lua`: layers, sections, pitch and level per voice, scales, layer drift
-- `lib/source.lua`, `tape.lua`, `rec.lua`: loading, file scan, recording, live input, loops
-- `lib/view.lua`, `icons.lua`: screen, redraws only the voices that changed
-- `lib/roll.lua`, `dice.lua`, `shuffle.lua`, `morph.lua`, `sync.lua`, `prog.lua`: randomize, shuffles, morph, LFOs, chord progressions
-- `lib/store.lua`, `undo.lua`: presets, settings, undo
-- `lib/installer.lua`: plugin install and updates
-- `lib/engine_grains.sc`: loads samples and passes values to the plugin
-- `lib/plugin/`: the DSP, one UGen in C++ (`layers.h` for voices and live input, `effects.h` for the effects, `transform.h` for Wavesets and Spectral, `bass.h` for Sub Bass, `remap.h` for Remap, `tuned.h` for the octaver and strings, `dirt.h` for Drive and Fuzz, `spiral.h` for Spiral). The key lists in `engine_grains.sc` are the source of `keys.h`, so run `./build.sh` after changing them or any C++ file. It needs the SuperCollider plugin headers and the `aarch64` and `armhf` cross compilers.
 
 ## credits
 
