@@ -117,7 +117,7 @@ Made for a varibright 128 grid. toga and midigrid work too, if they are installe
 
 ## samples
 
-wav, aif, flac and ogg, mono or stereo. The first entries in `PARAMS` pick a file per voice, and a new slot shows up as you fill them.
+wav, aif, flac and ogg, mono or stereo. With a stereo file the layers take turns between the left and the right channel, and with an odd number of layers the last one plays both. The first entries in `PARAMS` pick a file per voice, and a new slot shows up as you fill them.
 
 `PARAMS > SOURCE`
 
@@ -154,6 +154,8 @@ Memory is shared by all voices. With six voices each one can hold about 1:27 in 
 | `Level Floor` | How far layers fade as they swell: 0 % fades to silence, 100 % keeps them steady |
 | `Freeze All` | Stops all drift |
 
+**Panning:** layers normally drift left and right, each at its own pace. `RaNd0m1ze!` picks one of three ways: `drift`, `orbit` (layers are spread evenly and circle together) or `pitch` (like `orbit`, but low notes stay in the middle and high notes go wide). `Energy` sets the speed, `Pan Width` how far they go. Presets remember it.
+
 **Chord progressions:** `Progression` moves all voices through a set of chords, a random walk, or your own four steps (`custom`, then `Prog Step 1-4`). `Prog Time Base` and `Prog Every` set the pace in bars or seconds, `Prog Chance` how likely each change is. The chords follow the scale.
 
 `PARAMS > OTHER > Output Limiter` catches peaks at the very end, so loud sounds don't clip. It is ON by default, your choice is remembered and presets don't change it. It adds 4 ms of delay.
@@ -182,7 +184,7 @@ Memory is shared by all voices. With six voices each one can hold about 1:27 in 
 | `Roll Time` | Instant, or a glide of up to two minutes |
 | `tune` | Scale, tuning, spread and the notes of the layers |
 | `motion` | Energy, pitch change, slew, reverse, level floor |
-| `space` | Pan width, variance |
+| `space` | Pan width, the way layers pan, variance |
 | `shape` | Sections |
 | `voice` | Volume and pitch per voice |
 | `effects` | Which effects are on, and their settings |

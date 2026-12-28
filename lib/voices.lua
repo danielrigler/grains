@@ -13,6 +13,7 @@ M.VP = {
   {"revprob", "reverse", function(v) return v * 0.01 * T.amt end},
   {"rateSlew", "rateslew"},
   {"panwidth", "panwidth", function(v) return v * 0.01 end},
+  {"panmode", "panmode", function(v) return v - 1 end},
   {"res", "res", function(v, own) return T.late and not own and 0.7 or (100 - v) * 0.007 end},
   {"hpf", "vhpf", function(v, own) return T.late and not own and 20 or v end}
 }

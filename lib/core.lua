@@ -53,7 +53,7 @@ local function row(k)
   nq = nq + 1
   queue[nq] = k
 end
-for _, k in ipairs({"pm", "plag", "rateSlew", "revprob", "panwidth", "ampfloor", "mrate", "prate", "cutoff", "res", "hpf", "vamp", "vampLag"}) do row(k) end
+for _, k in ipairs({"pm", "plag", "rateSlew", "revprob", "panwidth", "panmode", "ampfloor", "mrate", "prate", "cutoff", "res", "hpf", "vamp", "vampLag"}) do row(k) end
 for _, p in ipairs({"weight", "lrate", "lamp", "pq"}) do for k = 1, 5 do row(p .. k) end end
 
 function T.put(i, k, x, eps)

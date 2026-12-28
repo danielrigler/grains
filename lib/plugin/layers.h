@@ -1,24 +1,55 @@
 #pragma once
 #include "dsp.h"
+#ifdef __aarch64__
+#include <arm_neon.h>
+#endif
 
 static const int VN = 6, LN = 14, POOL = 72, COLS = 128;
 static const float K4 = 1.f / (1.f - 1.8315639e-2f);
 
 INL float ease4(float x) { return (1.f - expf(-4.f * x)) * K4; }
 
-template <int CH> INL f4 quad(const float* s) {
-    return CH == 1 ? ld(s) : even(ld(s), ld(s + 4));
+INL float ring(float s) { return s * (.6f + .4f * s * s); }
+INL float oct(float x) { union { float f; int32_t i; } u = {x}; return (u.i - 0x3f800000) * 1.1920929e-7f; }
+
+INL f2 sides(float x) {
+    const float a = x * (PI1 * .25f), z = a * a;
+    const f2 v = ((f2){a, 1.f}) * (1.f + z * ((f2){-.16666651f, -.49999896f} + z * ((f2){.0083319787f, .041656293f} + z * (f2){-.00019495623f, -.0013597816f})));
+    return (f2){v[1] - v[0], v[1] + v[0]} * .70710678f;
 }
 
-template <int CH> static void read(const float* s, float f0, float r, float* o, int n) {
+template <int CH> INL f4 quad(const float* s) {
+#ifdef __aarch64__
+    return CH == 1 ? ld(s) : (f4)vld2q_f32(s).val[0];
+#else
+    return CH == 1 ? ld(s) : even(ld(s), ld(s + 4));
+#endif
+}
+
+template <int CH> __attribute__((noinline)) static void read(const float* s, float f0, float r, float* o, int n) {
+    f4 p = f0 + r * (f4){0, 1, 2, 3};
+    const float r4 = 4.f * r;
+    pairs<4>(0, n, FN(int j) {
+        const i4 i = __builtin_convertvector(p, i4);
+        const f4 x = p - __builtin_convertvector(i, f4);
+        const f4 a = quad<CH>(s + CH * i[0]), b = quad<CH>(s + CH * i[1]), c = quad<CH>(s + CH * i[2]), d = quad<CH>(s + CH * i[3]);
+        const f4 u = zlo(a, c), v = zlo(b, d), w = zhi(a, c), z = zhi(b, d);
+        p += r4;
+        return cubic(x, zlo(u, v), zhi(u, v), zlo(w, z), zhi(w, z));
+    }, FN(int j, f4 v) { st(o + j, v); });
+}
+
+__attribute__((noinline)) static void both(const float* s, float f0, float r, float* o, float* q, int n) {
     f4 p = f0 + r * (f4){0, 1, 2, 3};
     const float r4 = 4.f * r;
     EACH4 {
         const i4 i = __builtin_convertvector(p, i4);
         const f4 x = p - __builtin_convertvector(i, f4);
-        const f4 a = quad<CH>(s + CH * i[0]), b = quad<CH>(s + CH * i[1]), c = quad<CH>(s + CH * i[2]), d = quad<CH>(s + CH * i[3]);
-        const f4 u = zlo(a, c), v = zlo(b, d), w = zhi(a, c), z = zhi(b, d);
-        st(o + j, cubic(x, zlo(u, v), zhi(u, v), zlo(w, z), zhi(w, z)));
+        const float *a = s + 2 * i[0], *b = s + 2 * i[1], *c = s + 2 * i[2], *d = s + 2 * i[3];
+        const f4 a0 = ld(a), b0 = ld(b), c0 = ld(c), d0 = ld(d), a1 = ld(a + 4), b1 = ld(b + 4), c1 = ld(c + 4), d1 = ld(d + 4);
+        const f4 u = zlo(a0, c0), v = zlo(b0, d0), w = zhi(a0, c0), z = zhi(b0, d0), e = zlo(a1, c1), f = zlo(b1, d1), g = zhi(a1, c1), h = zhi(b1, d1);
+        st(o + j, cubic(x, zlo(u, v), zlo(w, z), zlo(e, f), zlo(g, h)));
+        st(q + j, cubic(x, zhi(u, v), zhi(w, z), zhi(e, f), zhi(g, h)));
         p += r4;
     }
 }
@@ -29,24 +60,28 @@ static void hop(const float* s, int e, float* o, int n) {
     else EACH o[j] = s[j * e];
 }
 
+struct Geo { const float* d; int F, ch; float e, u, mn, brs; };
+
 struct Layer {
-    int v, ly, buf, idx, sw;
-    bool on, hit;
-    float e0, e1, et, ed, ev, it, i1, i2;
-    float kTune, kDir, kAmp, kPan, slew;
-    float dirp, dir, pm, pmt, pms, panp, ampp, a, b, iw, rel;
-    int pmc;
+    int v, ly, buf, idx, sw, pmc, nl;
+    bool on, hit, easy;
+    float e0, e1, et, ed, ev, it, i1, i2, in;
+    float kTune, kDir, slew;
+    float dirp, dir, pm, pmt, pms, a, b, iw, rel, xf;
+    float slot, px, off, pull, st, q0, q1, g;
+    f2 ph, kp;
     Lag rate, lamp;
-    double pos[2], at;
-    float xf;
+    double pos[2];
     Lag dk[2];
-    Ramp mx, gl, gr, lv;
+    f4 gn;
 };
 
 struct Vox {
-    int buf, nl, live;
-    bool on, hot;
-    float ng;
+    int buf, nl, live, mode;
+    bool on, hot, turn;
+    float ng, ph, lo, hi;
+    f2 mp;
+    Geo geo;
     Cut cut;
     Lag amp, pw, fl, g;
     Ramp out;
@@ -65,6 +100,7 @@ struct Layers {
     Clk k;
     uint32_t t;
     int stride;
+    float rn, glide;
     Ramp bm;
     Vox vo[VN];
     uint8_t use[POOL];
@@ -79,6 +115,12 @@ struct Layers {
         const SndBuf* s = w->mSndBufs + b;
         return s->data && s->frames >= 4096 && (s->channels == 1 || s->channels == 2) ? s : 0;
     }
+    Geo geo(World* w, int b) const {
+        const SndBuf* s = buf(w, b);
+        if (!s) return Geo{};
+        const float F = s->frames, e = greater(lesser(k.sr * .2f, F * .02f), lesser(F * .005f, 256));
+        return {s->data, s->frames, s->channels, e, F - 2 * e, lesser(F * .04f, 2048), s->samplerate > 0 ? (float)(s->samplerate * k.isr) : 1.f};
+    }
     float P(const float* C, int key, int v) const { return C[key * VN + v]; }
 
     void reset(double sr, int n) {
@@ -86,12 +128,14 @@ struct Layers {
         k.sr = sr; k.isr = 1. / sr; k.dt = n / sr; k.cr = sr / n;
         rng.s = 0x9E3779B9u ^ (uint32_t)(size_t)this;
         stride = LN;
+        rn = 1.f / n;
+        glide = expf(-k.dt / .1f);
         re.v = -1;
-        for (Vox& v : vo) { v.buf = -1; v.nl = 1; v.ng = v.g.y = 1; }
+        for (int i = 0; i < VN; ++i) { Vox& v = vo[i]; v.buf = -1; v.nl = 1; v.ng = v.g.y = 1; v.ph = i * .17f; }
     }
 
     void seed(Layer& l) {
-        l.kTune = k.dt / rng.r(1.5f, 5); l.kDir = k.dt / rng.r(3, 9); l.kAmp = k.dt / rng.r(2.5f, 7); l.kPan = k.dt / rng.r(4, 12); l.slew = rng.r(.1f, .7f);
+        l.kTune = k.dt / rng.r(1.5f, 5); l.kDir = k.dt / rng.r(3, 9); l.kp[0] = k.dt / rng.r(2.5f, 7); l.kp[1] = k.dt / rng.r(4, 12); l.slew = rng.r(.1f, .7f);
     }
     void env(Layer& l, float to, float d) { l.e0 = l.ev; l.e1 = to; l.et = 0; l.ed = d; }
 
@@ -122,8 +166,8 @@ struct Layers {
         env(l, 1, 1);
         l.i1 = rng.r(.5f, 2) * intro;
         l.i2 = rng.r(1, 3) * intro;
-        l.panp = rng.u();
-        l.ampp = rng.u();
+        l.ph[1] = rng.u();
+        l.ph[0] = rng.u();
         seed(l);
     }
     void stop(int v, int from, float rel) { for (int i = 0; i < POOL; ++i) if (use[i] && pool[i].v == v && pool[i].ly >= from) drop(pool[i], rel); }
@@ -171,117 +215,157 @@ struct Layers {
     }
     void unlive() { re.v = -1; }
 
-    void render(Layer& l, const SndBuf* b, double p, float r, float* o, int n) const {
-        const int F = b->frames, ch = b->channels, c = ch > 1 ? l.ly & 1 : 0;
-        const double q = p + (double)r * (n - 1), lo = r < 0 ? q : p, hi = r < 0 ? p : q;
+    INL void render(const Geo& g, int c, double p, float r, float* o, float* q, int n) {
+        const int F = g.F, ch = g.ch;
+        const double z = p + (double)r * (n - 1), lo = r < 0 ? z : p, hi = r < 0 ? p : z;
         const int base = (int)lo - 1;
         if (lo >= 1 && hi < F - 3) {
-            const float* s = b->data + (size_t)base * ch + c;
+            const float* s = g.d + (size_t)base * ch;
             const float f0 = (float)(p - (base + 1));
-            if (r == (int)r && f0 == (int)f0) hop(s + ((int)f0 + 1) * ch, (int)r * ch, o, n);
+            if (r == (int)r && f0 == (int)f0) {
+                s += ((int)f0 + 1) * ch;
+                hop(s + c, (int)r * ch, o, n);
+                if (q) hop(s + 1 - c, (int)r * ch, q, n);
+            }
+            else if (q) both(s, f0, r, c ? q : o, c ? o : q, n);
             else if (ch == 1) read<1>(s, f0, r, o, n);
-            else read<2>(s, f0, r, o, n);
+            else read<2>(s + c, f0, r, o, n);
             return;
         }
         EACH {
             double x = p + (double)r * j;
             if (x < 0) x += F; else if (x >= F) x -= F;
             const int i1 = sc_min((int)x, F - 1), i0 = i1 ? i1 - 1 : F - 1, i2 = i1 + 1 < F ? i1 + 1 : 0, i3 = i2 + 1 < F ? i2 + 1 : 0;
-            const float* s = b->data + c;
+            const float *s = g.d + (size_t)i0 * ch, *t = g.d + (size_t)i1 * ch, *u = g.d + (size_t)i2 * ch, *v = g.d + (size_t)i3 * ch;
             const float f = (float)(x - i1);
-            o[j] = cubic(f, s[(size_t)i0 * ch], s[(size_t)i1 * ch], s[(size_t)i2 * ch], s[(size_t)i3 * ch]);
+            o[j] = cubic(f, s[c], t[c], u[c], v[c]);
+            if (q) { const int d = 1 - c; q[j] = cubic(f, s[d], t[d], u[d], v[d]); }
         }
     }
 
-    void run(World* w, int id, const float* C, const float* W, const float* H, float* pos, int n) {
-        Layer& l = pool[id];
-        const SndBuf* b = buf(w, l.buf);
-        const int v = l.v;
-        if (!b) { use[id] = 0; return; }
-        Vox& vx = vo[v];
-        const float F = b->frames, e = greater(lesser(k.sr * .2f, F * .02f), lesser(F * .005f, 256)), u = F - 2 * e;
+    float place(Layer& l, const Vox& vx, float s, bool first, float ra) const {
+        float x = vx.mode ? ring(s) : s;
+        if (vx.mode == 2) x *= clip(.55f + .35f * oct(ra), 0, 1);
+        const float d = first ? 0 : l.px - x;
+        l.px = x;
+        if (fabsf(d) > .04f) { l.off += d; l.pull += d; l.easy = false; }
+        if (l.easy) return x;
+        x += l.off;
+        l.pull *= glide;
+        l.off += (l.pull - l.off) * (1.f - glide);
+        if (fabsf(l.off) + fabsf(l.pull) < 1e-4f) { l.off = l.pull = 0; l.easy = true; }
+        return clip(x, -1, 1);
+    }
+
+    __attribute__((noinline)) bool run(Layer& l, Vox& vx, Ear& ear, const Geo& g, const float* C, const float* q, float hd, float* pos, int n) {
+        if (!g.d) return false;
+        const float F = g.F;
         if (l.on) {
-            const float *q = W + (v * LN + l.ly) * 2, mn = lesser(F * .04f, 2048);
-            l.a = clip(q[0] * u + e, e, F - e - mn);
-            l.b = clip(q[1] * u + e, l.a + mn, F - e);
-            l.iw = 4.f * k.sr / lesser(l.b - l.a, 2 * e);
+            if (q[0] != l.q0 || q[1] != l.q1 || l.idx < 0) {
+                l.q0 = q[0]; l.q1 = q[1];
+                l.a = clip(q[0] * g.u + g.e, g.e, F - g.e - g.mn);
+                l.b = clip(q[1] * g.u + g.e, l.a + g.mn, F - g.e);
+                l.iw = 4.f * k.sr / lesser(l.b - l.a, 2 * g.e);
+            }
+            if (l.nl != vx.nl) {
+                const int m = l.nl = vx.nl, h = l.ly >> 1, i = m & 1 && l.ly == m - 1 ? m >> 1 : l.ly & 1 ? h : ((m + 1) >> 1) + h;
+                l.slot = (i + (m & 1 || m == 2 ? .5f : .25f)) / m;
+            }
         }
 
         const int o = l.idx;
-        if (o < 0 || rng.u() < P(C, V_prate, v) * l.kTune) {
+        const float mr = C[V_mrate * VN];
+        if (o < 0 || rng.u() < C[V_prate * VN] * l.kTune) {
             float s = 0, m[5];
-            for (int i = 0; i < 5; ++i) s += m[i] = P(C, V_weight1 + i, v);
+            for (int i = 0; i < 5; ++i) s += m[i] = C[(V_weight1 + i) * VN];
             float x = rng.u() * s;
             l.idx = 0;
             for (int i = 0; i < 5; ++i) if (m[i] > 0) { l.idx = i; if ((x -= m[i]) < 0) break; }
         }
-        const float mr = P(C, V_mrate, v);
-        if ((l.dirp += mr * l.kDir) >= 1.f) { l.dirp -= (int)l.dirp; l.dir = rng.u() >= P(C, V_revprob, v) ? 1.f : -1.f; if (o < 0) l.dirp = 0; }
-        const float brs = b->samplerate > 0 ? (float)(b->samplerate * k.isr) : 1.f, tg = P(C, V_lrate1 + l.idx, v) * l.dir * brs, pt = P(C, V_pm, v) * P(C, V_pq1 + l.idx, v);
-        if (o < 0) { l.pm = l.pmt = pt; l.rate.y = tg; l.lamp.y = P(C, V_lamp1 + l.idx, v); }
-        if (pt != l.pmt) { l.pmt = pt; l.pmc = sc_max(1, (int)(P(C, V_plag, v) * k.cr)); l.pms = (pt - l.pm) / l.pmc; }
+        if ((l.dirp += mr * l.kDir) >= 1.f) { l.dirp -= (int)l.dirp; l.dir = rng.u() >= C[V_revprob * VN] ? 1.f : -1.f; if (o < 0) l.dirp = 0; }
+        const float tg = C[(V_lrate1 + l.idx) * VN] * l.dir * g.brs, pt = C[V_pm * VN] * C[(V_pq1 + l.idx) * VN], lt = C[(V_lamp1 + l.idx) * VN];
+        if (o < 0) { l.pm = l.pmt = pt; l.rate.y = tg; l.lamp.y = lt; }
+        if (pt != l.pmt) { l.pmt = pt; l.pmc = sc_max(1, (int)(C[V_plag * VN] * k.cr)); l.pms = (pt - l.pm) / l.pmc; }
         if (l.pmc > 0) l.pm = --l.pmc ? l.pm + l.pms : l.pmt;
-        float rt = l.rate.to(tg, P(C, V_rateSlew, v), k);
-        if (fabsf(rt - tg) < 1e-5f * fabsf(tg)) rt = l.rate.y = tg;
-        const float r = clip(rt * l.pm, -48, 48), ra = fabsf(r);
+        if (l.rate.y != tg || l.rate.t == 0) if (fabsf(l.rate.to(tg, C[V_rateSlew * VN], k) - tg) < 1e-5f * fabsf(tg)) l.rate.y = tg;
+        if (l.lamp.y != lt || l.lamp.t == 0) l.lamp.to(lt, l.slew, k);
+        const float r = clip(l.rate.y * l.pm, -48, 48), ra = fabsf(r);
 
-        if (o < 0) { l.at = l.pos[0] = floor(r > 0 ? l.a : l.b); l.hit = false; }
+        if (o < 0) { l.pos[0] = floor(r > 0 ? l.a : l.b); l.hit = false; }
         if (l.hit) {
             l.sw ^= 1;
-            l.at = l.pos[l.sw] = floor(r > 0 ? l.a : l.b);
+            l.pos[l.sw] = floor(r > 0 ? l.a : l.b);
             l.dk[l.sw].t = 0;
         }
-        const float x0 = l.xf, sl = clip(ra * l.iw, 33.333333f, 333.33333f) * k.dt;
-        l.xf += clip(l.sw - l.xf, -sl, sl);
-        const bool h0 = x0 < 1.f || l.xf < 1.f, h1 = x0 > 0 || l.xf > 0;
-        l.mx.a = x0 * x0 * (3.f - 2.f * x0);
-        l.mx.b = l.xf * l.xf * (3.f - 2.f * l.xf);
+        const bool mix = l.xf != l.sw;
+        float m0 = 0, md = 0;
+        if (mix) {
+            const float x = l.xf, sl = clip(ra * l.iw, 33.333333f, 333.33333f) * k.dt;
+            l.xf += clip(l.sw - x, -sl, sl);
+            m0 = x * x * (3.f - 2.f * x);
+            md = (l.xf * l.xf * (3.f - 2.f * l.xf) - m0) * rn;
+        }
 
-        l.et += k.dt;
-        l.ev = l.et >= l.ed ? l.e1 : l.e0 + (l.e1 - l.e0) * ease4(l.et / l.ed);
-        l.it += k.dt;
-        const float in = l.it < l.i1 ? .25f * (expf(4.f * l.it / l.i1) - 1.f) * .018657360f : l.it < l.i1 + l.i2 ? .25f + .75f * (1.f - expf(-3.f * (l.it - l.i1) / l.i2)) * 1.0523957f : 1.f;
-        l.ampp = fold01(l.ampp + mr * l.kAmp);
-        l.panp = fold01(l.panp + mr * l.kPan);
-        const f4 lfo = sin1((f4){l.ampp, l.panp, 0, 0});
-        const float fl = vx.fl.y, am = greater(lfo[0] * (1.f - fl) + 1.f + fl, 0) * in * l.ev * l.lamp.to(P(C, V_lamp1 + l.idx, v), l.slew, k);
-        const float az = lfo[1] * vx.pw.y, g = am * (1.f - bm.b * .2929f);
-        const f4 pan = sin1((f4){.375f + az * .125f, .125f + az * .125f, 0, 0});
-        l.gl.set(pan[0] * g);
-        l.gr.set(pan[1] * g);
+        if (l.ev != l.e1) {
+            l.et += k.dt;
+            l.ev = l.et >= l.ed ? l.e1 : l.e0 + (l.e1 - l.e0) * ease4(l.et / l.ed);
+        }
+        if (l.in < 1.f) {
+            l.it += k.dt;
+            l.in = l.it < l.i1 ? .25f * (expf(4.f * l.it / l.i1) - 1.f) * .018657360f : l.it < l.i1 + l.i2 ? .25f + .75f * (1.f - expf(-3.f * (l.it - l.i1) / l.i2)) * 1.0523957f : 1.f;
+        }
+        const f2 ph = l.ph + l.kp * vx.mp;
+        l.ph = ph - __builtin_convertvector(__builtin_convertvector(ph, i2), f2);
+        const f4 lfo = sin1((f4){l.ph[0], vx.mode ? vx.ph + l.slot : l.ph[1], 0, 0});
+        const float lv = (lfo[0] * vx.hi + vx.lo) * l.in * l.ev * l.lamp.y, l0 = l.g;
+        const float x = vx.mode || vx.turn || !l.easy ? place(l, vx, lfo[1], o < 0, ra) : l.px = lfo[1];
+        const float az = x * vx.pw.y;
+        const f2 pan = sides(az) * lv;
+        l.g = lv;
+        f4 g0 = l.gn, g1 = {pan[0], pan[1], 0, 0};
+        float h = 0;
+        bool wide = false;
+        if (g.ch > 1) {
+            const float s0 = l.st, s1 = !l.on ? s0 : vx.nl & 1 && l.ly == vx.nl - 1 ? 1.f : 0.f;
+            wide = s0 + s1 > 0;
+            if (wide) {
+                l.st = o < 0 ? s1 : s0 + clip(s1 - s0, -.01f, .01f);
+                h = l.st * .5f;
+                const float q = (l.ly & 1 ? -h : h) * (1.f - fabsf(az));
+                g1 = (f4){pan[0], pan[1], pan[0], pan[1]} * (f4){1.f - h + q, 1.f - h - q, h - q, h + q};
+            }
+        }
+        l.gn = g1;
 
-        if (l.gl.a + l.gr.a + l.gl.b + l.gr.b > 1e-6f && vx.out.a + vx.out.b > 1e-7f) {
-            float y[NB] __attribute__((aligned(16))), z[NB] __attribute__((aligned(16)));
+        if (l0 + lv > 1e-6f && vx.out.a + vx.out.b > 1e-7f) {
+            float y[2][NB] __attribute__((aligned(16))), z[2][NB] __attribute__((aligned(16)));
             const f4 jv = {0, 1, 2, 3};
-            const bool both = h0 && h1, seam = vx.live && l.buf == vx.buf;
-            const float hd = H[v], den = 1.f / (k.sr * .01f * (ra + 1.f));
-            for (int h = 0; h < 2; ++h) {
-                if (!(h ? h1 : h0)) continue;
-                float* q = h && both ? z : y;
-                render(l, b, l.pos[h], r, q, n);
+            const bool seam = vx.live && l.buf == vx.buf;
+            const int c = g.ch > 1 ? l.ly & 1 : 0;
+            for (int i = mix ? 0 : l.sw; i <= (mix ? 1 : l.sw); ++i) {
+                float (&q)[2][NB] = i && mix ? z : y;
+                render(g, c, l.pos[i], r, q[0], wide ? q[1] : 0, n);
                 if (seam) {
-                    float d = fabsf((float)l.pos[h] - hd);
+                    float d = fabsf((float)l.pos[i] - hd);
                     d = lesser(d, F - d);
-                    Lag& s = l.dk[h];
-                    const float want = clip(d * den - .2f, 0, 1), s0 = s.t == 0 ? want : s.y, ds = (s.to(want, .003f, k) - s0) / n;
-                    if (s0 < 1.f || s.y < 1.f) EACH4 st(q + j, ld(q + j) * (s0 + ds * (jv + (float)j)));
+                    Lag& s = l.dk[i];
+                    const float want = clip(d / (k.sr * .01f * (ra + 1.f)) - .2f, 0, 1), a = s.t == 0 ? want : s.y, da = (s.to(want, .003f, k) - a) * rn;
+                    if (a < 1.f || s.y < 1.f) for (int t = 0; t <= wide; ++t) EACH4 st(q[t] + j, ld(q[t] + j) * (a + da * (jv + (float)j)));
                 }
             }
-            if (both) {
-                const float m = l.mx.a, d = l.mx.d(n);
-                EACH4 { const f4 p = ld(y + j); st(y + j, p + (ld(z + j) - p) * (m + d * (jv + (float)j))); }
-            }
+            if (mix) for (int t = 0; t <= wide; ++t) EACH4 { const f4 p = ld(y[t] + j); st(y[t] + j, p + (ld(z[t] + j) - p) * (m0 + md * (jv + (float)j))); }
             if (!vx.hot) { vx.hot = true; memset(vx.x, 0, n * 8); }
             if (bm.a + bm.b < 2) {
-                const f2 a = (f2){l.gl.a, l.gr.a} * (1.f - bm.a), z = (f2){l.gl.b, l.gr.b} * (1.f - bm.b);
-                lay(vx.x, y, a, (z - a) / (float)n, n);
+                const f4 a = g0 * (1.f - bm.a), d = (g1 * (1.f - bm.b) - a) * rn;
+                lay(vx.x, y[0], lower(a), lower(d), n);
+                if (wide) lay(vx.x, y[1], upper(a), upper(d), n);
             }
             if (bm.a + bm.b > 0) {
-                l.lv.set(g);
-                const float da = l.lv.d(n), dm = bm.d(n);
+                const float da = (lv - l0) * rn, dm = bm.d(n);
                 float fr[NB], nr[NB + 1];
-                EACH4 st(y + j, ld(y + j) * (l.lv.a + da * (jv + (float)j)));
-                ear[id].run(t, y, fabsf(az), nr, fr, k, n);
+                if (wide) EACH4 st(y[0] + j, ld(y[0] + j) + (ld(y[1] + j) - ld(y[0] + j)) * h);
+                EACH4 st(y[0] + j, ld(y[0] + j) * (l0 + da * (jv + (float)j)));
+                ear.run(t, y[0], fabsf(az), nr, fr, k, n);
                 const float *a = az > 0 ? fr : nr, *b = az > 0 ? nr : fr;
                 EACH4 {
                     const f4 m = bm.a + dm * (jv + (float)j), u = ld(a + j) * m, v = ld(b + j) * m;
@@ -291,17 +375,14 @@ struct Layers {
             }
         }
 
-        for (int h = 0; h < 2; ++h) if (h ? h1 : h0) {
-            double p = l.pos[h] + (double)r * n;
-            if (p >= F) p -= F; else if (p < 0) p += F;
-            l.pos[h] = p;
-        }
-        double p = l.at + (double)r * n;
-        if (p >= F) p -= F; else if (p < 0) p += F;
-        l.at = p;
+        const double step = (double)r * n;
+        const auto go = [&](double& p) { p += step; if (p >= F) p -= F; else if (p < 0) p += F; };
+        double& p = l.pos[l.sw];
+        if (mix) go(l.pos[l.sw ^ 1]);
+        go(p);
         l.hit = l.xf == l.sw && (p < l.a || p > l.b);
-        if (pos && l.on && l.ly < stride) pos[v * stride + l.ly] = (float)((p - e) / u);
-        if (!l.on && l.et >= l.ed) use[id] = 0;
+        if (pos && l.on && l.ly < stride) pos[l.v * stride + l.ly] = (float)((p - g.e) / g.u);
+        return l.on || l.ev != l.e1;
     }
 
     int record(World* w, const float* a, const float* b, f2* mon, const float* G, float* H, int n) {
@@ -351,20 +432,33 @@ struct Layers {
         for (int v = 0; v < VN; ++v) {
             Vox& o = vo[v];
             o.pw.to(P(C, V_panwidth, v), .25f, k);
+            const int md = (int)P(C, V_panmode, v);
+            const float mr = P(C, V_mrate, v);
+            o.turn = md != o.mode;
+            o.mode = md;
+            o.mp = (f2){mr, md ? 0 : mr};
+            o.ph = fold01(o.ph + (v & 1 ? -.125f : .125f) * mr * k.dt);
+            if (o.buf >= 0) o.geo = geo(w, o.buf);
             o.fl.to(P(C, V_ampfloor, v), .25f, k);
+            o.lo = (1.f + o.fl.y) * (1.f - bm.b * .2929f);
+            o.hi = (1.f - o.fl.y) * (1.f - bm.b * .2929f);
             const float ng = o.ng < o.g.y ? o.g.to(o.ng, .02f, k) : o.g.to(o.ng, 1, k);
             o.out.a = o.out.b;
             o.out.b = o.amp.to(P(C, V_vamp, v), P(C, V_vampLag, v), k) * ng;
         }
         if (pos) memset(pos, 0, VN * stride * 4);
-        for (int i = 0; i < POOL; ++i) if (use[i]) run(w, i, C, W, H, pos, n);
+        for (int i = 0; i < POOL; ++i) if (use[i]) {
+            Layer& l = pool[i];
+            Vox& o = vo[l.v];
+            use[i] = run(l, o, ear[i], l.buf == o.buf ? o.geo : geo(w, l.buf), C + l.v, W + (l.v * LN + l.ly) * 2, H[l.v], pos, n);
+        }
         for (int v = 0; v < VN; ++v) {
             Vox& o = vo[v];
             if (!o.hot) { if (o.cut.ml.b != 0 || o.cut.mh.b != 0) memset((void*)&o.cut, 0, sizeof o.cut); continue; }
             o.hot = false;
             o.cut.run(o.x, n, P(C, V_cutoff, v), P(C, V_res, v), P(C, V_hpf, v), k);
             Fade g(o.out.a, o.out.d(n));
-            EACH2 st(x + j, ld(x + j) + ld(o.x + j) * g());
+            pairs<4>(0, n, FN(int j) { const f4 a = ld(x + j) + ld(o.x + j) * g(), b = ld(x + j + 2) + ld(o.x + j + 2) * g(); return (f8){a, b}; }, FN(int j, const f8& v) { st(x + j, v.a); st(x + j + 2, v.b); });
         }
         t += n;
     }

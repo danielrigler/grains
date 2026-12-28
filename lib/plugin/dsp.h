@@ -27,11 +27,19 @@ typedef float u2 __attribute__((vector_size(8), aligned(4), may_alias));
 #define EACH4 for (int j = 0; j < n; j += 4)
 #define EACH2 for (int j = 0; j < n; j += 2)
 #define INL __attribute__((always_inline)) static inline
+#define FN(...) [&](__VA_ARGS__) __attribute__((always_inline))
 
 static const int NB = 64;
 static const float TAU = 6.2831853f, PI1 = 3.1415927f;
 
 INL float fold01(float x) { x -= (int)x; return x < 0 ? x + 1.f : x; }
+struct f8 { f4 a, b; };
+
+template <int S, class C, class P> INL void pairs(int j, int n, const C& calc, const P& put) {
+    for (; j + 2 * S <= n; j += 2 * S) { const auto a = calc(j), b = calc(j + S); put(j, a); put(j + S, b); }
+    for (; j < n; j += S) put(j, calc(j));
+}
+
 INL float lesser(float a, float b) { return a < b ? a : b; }
 INL float greater(float a, float b) { return a > b ? a : b; }
 INL f4 ld(const float* p) { return *(const u4*)p; }
@@ -126,12 +134,18 @@ INL void blend(f2* x, const f2* w, float a, float da, float b, float db, int n) 
 }
 INL void lay(f2* x, const float* y, f2 a, f2 d, int n) {
     Fade g(a, d);
-    EACH4 { const f4 v = ld(y + j); st(x + j, ld(x + j) + zlo(v, v) * g()); st(x + j + 2, ld(x + j + 2) + zhi(v, v) * g()); }
+    pairs<4>(0, n, FN(int j) {
+        const f4 v = ld(y + j), a = ld(x + j) + zlo(v, v) * g(), b = ld(x + j + 2) + zhi(v, v) * g();
+        return (f8){a, b};
+    }, FN(int j, const f8& v) { st(x + j, v.a); st(x + j + 2, v.b); });
 }
 
 INL void lay(f2* x, const float* l, const float* r, f2 a, f2 d, int n) {
     Fade g(a, d);
-    EACH4 { const f4 u = ld(l + j), v = ld(r + j); st(x + j, ld(x + j) + zlo(u, v) * g()); st(x + j + 2, ld(x + j + 2) + zhi(u, v) * g()); }
+    pairs<4>(0, n, FN(int j) {
+        const f4 u = ld(l + j), v = ld(r + j), a = ld(x + j) + zlo(u, v) * g(), b = ld(x + j + 2) + zhi(u, v) * g();
+        return (f8){a, b};
+    }, FN(int j, const f8& v) { st(x + j, v.a); st(x + j + 2, v.b); });
 }
 INL void unweave(const f2* x, float* l, float* r, float g, int n) {
     EACH4 { const f4 a = ld(x + j) * g, b = ld(x + j + 2) * g; st(l + j, even(a, b)); st(r + j, odd(a, b)); }
@@ -293,9 +307,13 @@ struct Sweep : Svf {
     f4 cb() const { return (f4){k1, p, k2, r}; }
     void hold() { a = ca(); b = cb(); }
     void flat() { a = (f4){0, 0, 1, 0}; b = cb(); }
+    bool rest(int n) const {
+        const f4 m = ab(ca() - a) + ab(cb() - b);
+        return m[0] + m[1] + m[2] + m[3] == 0;
+    }
     void run(f2* x, int n) {
-        const f4 da = (ca() - a) / (float)n, db = (cb() - b) / (float)n, m = ab(da) + ab(db);
-        if (m[0] + m[1] + m[2] + m[3] == 0) { Keep<Svf> s(*this); EACH x[j] = s(x[j]); return; }
+        const f4 da = (ca() - a) / (float)n, db = (cb() - b) / (float)n;
+        if (rest(n)) { Keep<Svf> s(*this); EACH x[j] = s(x[j]); return; }
         f2 s1 = z1, s2 = z2;
         f4 u = a, v = b;
         EACH {
@@ -308,6 +326,45 @@ struct Sweep : Svf {
         }
         z1 = s1; z2 = s2;
         hold();
+    }
+};
+
+struct Chain {
+    Svf* f[8];
+    int c;
+    Chain() : c(0) {}
+    void add(Svf& s) { f[c++] = &s; }
+    void add(Sweep& s, f2* x, int n) {
+        if (s.rest(n)) { add(s); return; }
+        run(x, n);
+        s.run(x, n);
+    }
+    template <int N> static void go(Svf** f, f2* x, int n) {
+        f2 h[N];
+        for (int s = 0; s < N - 1; ++s) for (int i = s; i >= 0; --i) h[i] = (*f[i])(i ? h[i - 1] : x[s]);
+        if (N == 2) {
+            Duo a(*f[0], *f[1]);
+            f2 p = h[0];
+            for (int j = 1; j < n; ++j) { const f4 v = a(two(x[j], p)); p = lower(v); x[j - 1] = upper(v); }
+            h[0] = p;
+        } else {
+            Duo a(*f[0], *f[1]), b(*f[2], *f[N - 1]);
+            f2 p = h[0], q = h[1], r = h[2];
+            for (int j = 3; j < n; ++j) { const f4 v = a(two(x[j], p)), w = b(two(q, r)); p = lower(v); q = upper(v); r = lower(w); x[j - 3] = upper(w); }
+            h[0] = p; h[1] = q; h[2] = r;
+        }
+        for (int s = 1; s < N; ++s) {
+            for (int i = N - 1; i >= s; --i) h[i] = (*f[i])(h[i - 1]);
+            x[n - N + s] = h[N - 1];
+        }
+    }
+    void run(f2* x, int n) {
+        for (int i = 0; i < c;) {
+            if (c - i >= 4) { go<4>(f + i, x, n); i += 4; }
+            else if (c - i >= 2) { go<2>(f + i, x, n); i += 2; }
+            else { Keep<Svf> s(*f[i++]); EACH x[j] = s(x[j]); }
+        }
+        c = 0;
     }
 };
 
@@ -325,16 +382,18 @@ struct Tilt {
     }
     void off() { on = 0; l.y = 0; scale(0); }
     void scale(float a) { lo.z1 *= a; lo.z2 *= a; hi.z1 *= a; hi.z2 *= a; }
-    void run(f2* x, int n) { lo.run(x, n); hi.run(x, n); }
+    void add(Chain& c, f2* x, int n) { c.add(lo, x, n); c.add(hi, x, n); }
+    void run(f2* x, int n) { Chain c; add(c, x, n); c.run(x, n); }
 };
 
 struct Cut {
     Sweep lp, hp;
     Lag fl, fh;
     Ramp ml, mh;
-    static void part(Sweep& s, Ramp& m, f2* x, int n) {
+    static void part(Chain& ch, Sweep& s, Ramp& m, f2* x, int n) {
         f2 w[NB];
-        if (m.a == 1.f && m.b == 1.f) { s.run(x, n); return; }
+        if (m.a == 1.f && m.b == 1.f) { ch.add(s, x, n); return; }
+        ch.run(x, n);
         memcpy(w, x, n * 8);
         s.run(w, n);
         const float d = m.d(n);
@@ -348,12 +407,13 @@ struct Cut {
         if (want == 0 && m.b < 1e-4f) m.b = 0; else if (want > 0 && m.b > .9999f) m.b = 1;
         return on || want > 0 || m.a > 0;
     }
-    void run(f2* x, int n, float cut, float rq, float hpf, const Clk& c) {
+    void add(Chain& ch, f2* x, int n, float cut, float rq, float hpf, const Clk& c) {
         const float wl = cut < 19990 ? 1.f : 0.f, wh = hpf > 20.5f ? 1.f : 0.f;
         const bool nh = mh.b == 0, nl = ml.b == 0;
-        if (gate(hp, mh, fh, wh, hpf, c)) { hp.hp(fh.to(hpf, .1f, c), c); if (nh) hp.hold(); part(hp, mh, x, n); }
-        if (gate(lp, ml, fl, wl, cut, c)) { lp.rlp(fl.to(cut, .1f, c), greater(rq, .001f), c); if (nl) lp.hold(); part(lp, ml, x, n); }
+        if (gate(hp, mh, fh, wh, hpf, c)) { hp.hp(fh.to(hpf, .1f, c), c); if (nh) hp.hold(); part(ch, hp, mh, x, n); }
+        if (gate(lp, ml, fl, wl, cut, c)) { lp.rlp(fl.to(cut, .1f, c), greater(rq, .001f), c); if (nl) lp.hold(); part(ch, lp, ml, x, n); }
     }
+    void run(f2* x, int n, float cut, float rq, float hpf, const Clk& c) { Chain ch; add(ch, x, n, cut, rq, hpf, c); ch.run(x, n); }
 };
 
 struct Band {
@@ -418,12 +478,14 @@ template <int SZ> struct Line {
         for (int j = 0; j < n; j += 4) {
             const float x = a + d * j;
             const int i = (int)x, z = (t + j - i - 1 - C) & (SZ - 1), e = j + sc_min(still(x - i, d, n - j), (SZ + NB - 1 - 2 * C - z) & ~3);
-            const float* p = b + z;
+            const float* p = b + z - j;
             f4 f = x - i + v;
-            for (; j < e; j += 4, p += 4, f += 4 * d) {
-                const f4 u = ld(p), w = ld(p + 1);
-                st(o + j, C ? cubic(f, ld(p + 3), ld(p + 2), w, u) : w + f * (u - w));
-            }
+            pairs<4>(j, e, FN(int j) {
+                const f4 u = ld(p + j), w = ld(p + j + 1), y = C ? cubic(f, ld(p + j + 3), ld(p + j + 2), w, u) : w + f * (u - w);
+                f += 4 * d;
+                return y;
+            }, FN(int j, f4 v) { st(o + j, v); });
+            j = e;
             if (j < n) for (int k = j; k < j + 4; ++k) o[k] = C ? cub(t + k, a + d * k) : lin(t + k, a + d * k);
         }
     }
@@ -497,14 +559,18 @@ template <int SZ> struct Line2 {
             const f2 x = a + d * (float)j;
             const int i = (int)x[0], h = (int)x[1], y0 = (t + j - i - 1 - C) & (SZ - 1), y1 = (t + j - h - 1 - C) & (SZ - 1);
             const int e = j + sc_min(sc_min(still(x[0] - i, d[0], n - j), still(x[1] - h, d[1], n - j)), (SZ + NB - 1 - 2 * C - sc_max(y0, y1)) & ~3);
-            const float *p = (const float*)(b + y0), *q = (const float*)(b + y1);
+            const float *p = (const float*)(b + y0 - j), *q = (const float*)(b + y1 - j);
             const f2 y = x - (f2){(float)i, (float)h};
             f4 f = two(y, y) + v;
             const i4 m = {0, 5, 2, 7};
-            for (; j < e; j += 2, p += 4, q += 4, f += d2) {
-                const f4 u = __builtin_shuffle(ld(p), ld(q), m), w = __builtin_shuffle(ld(p + 2), ld(q + 2), m);
-                st((float*)(o + j), C ? cubic(f, __builtin_shuffle(ld(p + 6), ld(q + 6), m), __builtin_shuffle(ld(p + 4), ld(q + 4), m), w, u) : w + f * (u - w));
-            }
+            pairs<2>(j, e, FN(int j) {
+                const float *a = p + 2 * j, *c = q + 2 * j;
+                const f4 u = __builtin_shuffle(ld(a), ld(c), m), w = __builtin_shuffle(ld(a + 2), ld(c + 2), m);
+                const f4 y = C ? cubic(f, __builtin_shuffle(ld(a + 6), ld(c + 6), m), __builtin_shuffle(ld(a + 4), ld(c + 4), m), w, u) : w + f * (u - w);
+                f += d2;
+                return y;
+            }, FN(int j, f4 v) { st(o + j, v); });
+            j = e;
             if (j < n) for (int k = j; k < j + 4; ++k) o[k] = C ? cub(t + k, a + d * (float)k) : lin(t + k, a + d * (float)k);
         }
     }

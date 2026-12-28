@@ -60,6 +60,7 @@ local PARTS = {
   {"space", function()
     local c = Dice.fresh(Dice.SPACE)
     span("panwidth", c.pan)
+    put("panmode", random(3))
     span("variance", {0, 100})
     if rolls("fx") then echoes(c) end
   end},

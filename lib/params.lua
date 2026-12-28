@@ -95,7 +95,7 @@ local function rjust(name, val)
 end
 
 function M.setup()
-  local HIDE = {"grains_tune", "level", "lseed", "morph_seed", "grains_hold", "source"}
+  local HIDE = {"grains_tune", "level", "lseed", "morph_seed", "grains_hold", "source", "panmode"}
   local first = #params.params + 1
   params:add_separator("  ")
   for i = 1, NV do
@@ -112,7 +112,7 @@ function M.setup()
   trig("do_fx_clear", "Clear All", function() Undo.mark() Morph.gesture(Icons.clear) Menu.refresh() end)
   params:add_separator(" ")
 
-  group("main", "VOICES", 24)
+  group("main", "VOICES", 25)
   ctl("level", "Level", FLOOR, T.LEVEL_MAX, "lin", 0.5, -20, "dB", function(v) eng("master", v <= FLOOR + 0.5 and 0 or amp(v - T.LEVEL_REF)) end)
   num("density", "Density", 0, NV * T.NL, 0, nil, function(v)
     if not T.busy then T.frac = T.dens.max > 0 and clamp(v / T.dens.max, 0, 1) or 0 end
@@ -136,6 +136,7 @@ function M.setup()
   ctl("reverse", "Reverse Chance", 0, 100, "lin", 1, 10, "%")
   ctl("rateslew", "Rate Slew", 0.005, 10, "exp", 0, 1.5, "s")
   ctl("panwidth", "Pan Width", 0, 100, "lin", 1, 90, "%")
+  opt("panmode", "Pan Mode", {"drift", "orbit", "pitch"})
   ctl("ampfloor", "Level Floor", 0, 100, "lin", 1, 25, "%")
   flag("freeze_all", "Freeze All", Voices.freezes)
   local function prog() Prog.reset(true) Sync.vis() end

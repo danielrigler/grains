@@ -11,7 +11,10 @@ INL float follow(const float* x, float y, float up, float dn, const Clk& k, int 
 template <int S> INL void apn(Line<S>& l, uint32_t t, const float* in, float* out, uint32_t d, float g, int n) {
     const float* r = l.get(t, d);
     float* w = l.at(t);
-    EACH4 { const f4 v = ld(r + j), q = ld(in + j) + g * v; st(w + j, q); st(out + j, v - g * q); }
+    pairs<4>(0, n, FN(int j) {
+        const f4 v = ld(r + j), q = ld(in + j) + g * v;
+        return (f8){q, v - g * q};
+    }, FN(int j, const f8& v) { st(w + j, v.a); st(out + j, v.b); });
     l.seal(t, n);
 }
 
@@ -104,7 +107,9 @@ void Fx::eq(f2* x) {
     s[0].ls(110, greater(1.f - .6957f / coshf(l * .0575646f), .6f), l, k);
     s[1].pk(1600, 1.6f / (fabsf(m) * .05f + 1.f), m, k);
     s[2].hs(6500, 1.8f, h, k);
-    for (int i = 0; i < 3; ++i) { if (!on) s[i].flat(); s[i].run(x, n); }
+    Chain ch;
+    for (int i = 0; i < 3; ++i) { if (!on) s[i].flat(); ch.add(s[i], x, n); }
+    ch.run(x, n);
     f2 w[NB];
     Keep<Dc> d(eq_.d);
     EACH { const f2 y = clip(x[j] * .4f + .05f, 1); w[j] = x[j] + d(y * (1.f - y * y * .33333f) * 2.5f - .124896f - x[j], .9995f); }
@@ -802,7 +807,10 @@ void Fx::delay(f2* x) {
 template <int S> INL void apl(Line<S>& l, uint32_t t, const float* in, float* out, const Ramp& r, float g, int n) {
     float v[NB], *w = l.at(t);
     l.template sweep<false>(t, r, v, n);
-    EACH4 { const f4 u = ld(v + j), y = ld(in + j) + g * u; st(w + j, y); st(out + j, u - g * y); }
+    pairs<4>(0, n, FN(int j) {
+        const f4 u = ld(v + j), y = ld(in + j) + g * u;
+        return (f8){y, u - g * y};
+    }, FN(int j, const f8& v) { st(w + j, v.a); st(out + j, v.b); });
     l.seal(t, n);
 }
 
@@ -1160,9 +1168,11 @@ void Fx::next(f2* x) {
     if (tl[0].to(late ? 0 : G[G_tilt], k)) tl[0].run(x, n);
     fold(x); ring(x); shape(x); drive(x); fuzz(x); glitch(x); waves(x); deck(x, 0); octaver(x);
     spectral(x); remap(x); shimmer(x); prism(x); chorus(x); vibe(x); dimension(x); ott(x);
-    if (tl[1].to(late ? G[G_tilt] : 0, k)) tl[1].run(x, n);
+    Chain ch;
+    if (tl[1].to(late ? G[G_tilt] : 0, k)) tl[1].add(ch, x, n);
     const bool f = G[G_filter_pos] > 0;
-    cut.run(x, n, f ? G[G_f_cut] : 2e4f, G[G_f_res], f ? G[G_f_hpf] : 20, k);
+    cut.add(ch, x, n, f ? G[G_f_cut] : 2e4f, G[G_f_res], f ? G[G_f_hpf] : 20, k);
+    ch.run(x, n);
     haas(x);
     deep(x, true);
     level.to(G[G_master], .05f, k);
